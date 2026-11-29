@@ -14,4 +14,8 @@
 - Work in phases (PLAN.md §11). Run that phase's checks (§8) and stop for user approval before the next phase.
 
 ## Commands
-_To be filled in after P1 (engine tests, API dev server, web dev server, report CLI)._
+From the repository root in an active Python 3.11 virtual environment:
+
+- Install engine and test dependencies with `python -m pip install -e ".[test]"`.
+- Run the engine tests with `python -m pytest -q --cov=malaria_sim`.
+- Run a scenario with `python -m malaria_sim run --preset basic_2000 --out results`.
