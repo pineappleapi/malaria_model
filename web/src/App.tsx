@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, download, request } from './api'
 import { importScenario, makeDraft, sameParams, validate, type Draft, type Errors } from './form'
+import { previewLinks, useFieldLinks } from './fieldLinks'
 import type { Defaults, Field, Preset, Run } from './types'
 import { Icon, type IconName } from './components/Icon'
 import { Parameters, type DrawerMode } from './components/Parameters'
@@ -58,10 +59,15 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null)
   const filesMenu = useRef<HTMLDetailsElement>(null)
   const activeRequest = useRef<AbortController | null>(null)
+  const fileRequest = useRef<AbortController | null>(null)
   const playback = usePlayback(run)
-  const checked = useMemo(() => draft && defaults ? validate(draft, defaults) : null, [draft, defaults])
+  const links = useFieldLinks(draft, defaults)
+  const {gamma, e_untreated} = links.values ?? {}
+  const checked = useMemo(() => draft && defaults ? validate(draft, defaults, {gamma, e_untreated}) : null,
+    [draft, defaults, gamma, e_untreated])
   const errors = useMemo(() => ({ ...checked?.errors, ...serverFields }), [checked, serverFields])
   const invalid = Object.keys(errors).length > 0
+  const awaitingLinks = links.pending || !!links.error
   const preset = presets.find(p => p.id === presetId)
   const modified = !!preset && !!checked && (!sameParams(preset.params, checked.params) || invalid)
   const stale = !!run && !!checked && (!sameParams(run.meta.params, checked.params) || invalid)
@@ -109,10 +115,11 @@ export function App() {
     }
     start().catch(e => { if (!controller.signal.aborted) setError(e.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => { controller.abort(); activeRequest.current?.abort() }
+    return () => { controller.abort(); activeRequest.current?.abort(); fileRequest.current?.abort() }
   }, [retry, setDay])
 
   function cancelPendingRun() {
+    fileRequest.current?.abort()
     activeRequest.current?.abort()
     activeRequest.current = null
     setRunning(false); setPlaying(false); setError(''); setServerFields({})
@@ -127,7 +134,8 @@ export function App() {
     cancelPendingRun(); setPresetId(id); setDraft(makeDraft(next.params))
   }
   const execute = useCallback(async () => {
-    if (!checked || invalid || running) return
+    if (!checked || invalid || running || awaitingLinks) return
+    fileRequest.current?.abort()
     activeRequest.current?.abort()
     const controller = new AbortController()
     activeRequest.current = controller
@@ -149,7 +157,7 @@ export function App() {
     } finally {
       if (!controller.signal.aborted) { setRunning(false); activeRequest.current = null }
     }
-  }, [checked, defaults, invalid, running, setDay, setPlaying])
+  }, [checked, defaults, invalid, running, awaitingLinks, setDay, setPlaying])
 
   useEffect(() => {
     function key(event: KeyboardEvent) {
@@ -182,21 +190,29 @@ export function App() {
   }
   function save() {
     closeFiles()
-    if (!checked || invalid) return
+    if (!checked || invalid || awaitingLinks) return
     const scenario = { schema_version: 1, engine_version: run?.meta.engine_version,
       exported_at: new Date().toISOString(), params: checked.params }
     download(new Blob([JSON.stringify(scenario, null, 2)], {type: 'application/json'}), 'malaria-scenario.json')
   }
   async function load(file: File) {
     if (!defaults) return
+    fileRequest.current?.abort()
+    const controller = new AbortController()
+    fileRequest.current = controller
     try {
       if (file.size > 1024 * 1024) throw new Error('Choose a scenario JSON file smaller than 1 MB.')
       const imported = importScenario(await file.text(), defaults)
-      const { params } = validate(imported, defaults)
+      const values = await previewLinks(imported, defaults, controller.signal)
+      if (controller.signal.aborted) return
+      const { params, errors: issues } = validate(imported, defaults, values)
+      const issue = Object.values(issues)[0]
+      if (issue) throw new Error(issue)
       cancelPendingRun(); setDraft(imported); setPresetId(presets.find(p => sameParams(p.params, params))?.id ?? '')
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load the scenario.') }
+    } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Could not load the scenario.') }
   }
   const scenarioName = run && (presets.find(p => sameParams(p.params, run.meta.params))?.label ?? 'Custom scenario')
+  const numericalWarning = run && (run.metrics.clip_mass > 0.5 || run.warnings.some(w => w.startsWith('Time-step sensitivity:')))
 
   return <div className="app-shell">
     <a className="skip-link" href="#workspace-main" onClick={e => {e.preventDefault(); document.getElementById('workspace-main')?.focus()}}>Skip to workspace</a>
@@ -213,7 +229,7 @@ export function App() {
             {presets.map(p => <option key={p.id} value={p.id}>{p.label}{modified && p.id === presetId ? ' · Modified' : ''}</option>)}
           </select></div>
         <div className="toolbar-actions">
-          <button className="button parameters-button" disabled={!draft} aria-expanded={mode !== 'closed'}
+          <button className="button parameters-button" aria-label="Parameters" disabled={!draft} aria-expanded={mode !== 'closed'}
             onClick={() => setMode(mode === 'closed' ? 'modal' : 'closed')}><Icon name="sliders" size={16}/><span>Parameters</span></button>
           <details className="files-menu" ref={filesMenu} onBlur={e => {
             if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) closeFiles()
@@ -221,19 +237,20 @@ export function App() {
             <summary className="button" aria-label="Files"><Icon name="download" size={16}/><span>Files</span><Icon name="chevron" size={13}/></summary>
             <div className="file-options">
               <button disabled={!run || exporting} onClick={exportCsv}>Export CSV</button>
-              <button disabled={!checked || invalid} onClick={save}>Save scenario</button>
+              <button disabled={!checked || invalid || awaitingLinks} onClick={save}>Save scenario</button>
               <button disabled={!defaults} onClick={() => {closeFiles(); fileInput.current?.click()}}>Load scenario</button>
             </div>
           </details>
           <input ref={fileInput} type="file" aria-label="Scenario JSON file" accept=".json,application/json" hidden
             onChange={e => {const file = e.target.files?.[0]; e.target.value = ''; if (file) void load(file)}}/>
-          <button className="primary run-button" disabled={running || !checked || invalid} onClick={execute} aria-label="Run">
+          <button className="primary run-button" disabled={running || !checked || invalid || awaitingLinks} onClick={execute} aria-label="Run">
             <Icon name="play" size={14}/>{running ? 'Running…' : 'Run'}</button>
         </div>
       </header>
       <div className={'workspace-layout' + (displayMode === 'pinned' ? ' with-drawer' : '')}>
         {defaults && draft && checked && <Parameters mode={displayMode} allowPin={wide} setMode={setMode} defaults={defaults}
-          draft={draft} onChange={edit} errors={errors} warnings={checked.warnings} onRun={execute} busy={running}/>}
+          draft={draft} onChange={edit} errors={errors} warnings={checked.warnings} onRun={execute} busy={running || awaitingLinks}
+          links={links.values} linksPending={links.pending} linkError={links.error} retryLinks={links.retry}/>}
         <main className="main" id="workspace-main" tabIndex={-1}>
           <header className="page-heading">
             <div><h1>{pages[page].title}</h1><p>{pages[page].description}</p></div>
@@ -242,6 +259,8 @@ export function App() {
           </header>
           {error && <div className="alert-box" role="alert"><Icon name="alert"/><span>{error}</span>
             {!defaults && <button className="button" onClick={() => setRetry(r => r + 1)}>Retry connection</button>}</div>}
+          {links.error && <div className="alert-box" role="alert"><span>Linked values could not be loaded. {links.error}</span>
+            <button className="button" onClick={links.retry}>Retry linked values</button></div>}
           {stale && <div className="pending-banner" role="status"><Icon name="sliders" size={16}/>
             <span>{invalid ? 'Check the highlighted parameters.' : 'Run to apply the selected parameters.'} Results shown for {scenarioName}.</span></div>}
           {loading && <div className="card loading-panel" role="status"><Icon name="layers"/>Loading the simulation workspace…</div>}
@@ -250,7 +269,10 @@ export function App() {
             <>
               <Kpis run={run} day={playback.day}/>
               <div className="playback-context"><span><Icon name="layers" size={15}/>{scenarioName}</span>
-                <span>Forward Euler <i/> Δt {run.meta.params.dt} d</span></div>
+                <span>{numericalWarning && <button className="numerical-warning" onClick={() => {
+                  const panel = document.getElementById('run-warnings') as HTMLDetailsElement | null
+                  if (panel) { panel.open = true; panel.querySelector('summary')?.focus() }
+                }}><Icon name="alert" size={12}/>Numerical warning</button>}Forward Euler <i/> Δt {run.meta.params.dt} d</span></div>
               <Playback playback={playback}/>
               <div className="visual-grid">
                 <div className="human-chart"><RunChart run={run} day={playback.day} kind="human"/></div>

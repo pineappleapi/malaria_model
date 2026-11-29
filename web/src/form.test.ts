@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { importScenario, linkedValue, makeDraft, readNumber, sameParams, switches, validate } from './form'
+import { importScenario, makeDraft, readNumber, sameParams, switches, validate } from './form'
+import { matchingLinks } from './fieldLinks'
 import type { Defaults, Field, FieldMetadata, Params } from './types'
 
 const params: Params = {
@@ -20,8 +21,8 @@ Object.assign(fields.net_type, { choices: ['ITN', 'untreated'], constraints_when
 Object.assign(fields.T, { minimum: 1, maximum: 20000, integer: true })
 Object.assign(fields.dt, { choices: [1, 0.5, 0.25, 0.1, 0.05, 0.01] })
 const defaults: Defaults = { params, fields, resolved_defaults: {gamma: 1 - params.alpha, e_untreated: 1 - 0.5 / 0.61} }
-function check(changes: Partial<ReturnType<typeof makeDraft>>) {
-  return validate({...makeDraft(params), ...changes}, defaults)
+function check(changes: Partial<ReturnType<typeof makeDraft>>, response = defaults.resolved_defaults) {
+  return validate({...makeDraft(params), ...changes}, defaults, response)
 }
 
 describe('parameter editing', () => {
@@ -56,9 +57,9 @@ describe('parameter editing', () => {
     expect(check({seasonality: false, phase_day: ''}).errors).toEqual({})
   })
   it('attributes mixed efficacy errors to the editable linked source or override', () => {
-    expect(linkedValue('gamma', makeDraft(params))).toBeCloseTo(0.99983877)
-    expect(check({nets: true, e_itn: '0.2', net_type: 'untreated'}).errors.e_itn).toContain('negative')
-    expect(check({nets: true, e_itn: '1'}).errors.e_itn).toContain('lower')
+    expect(check({nets: true, e_itn: '0.2', net_type: 'untreated'},
+      {gamma: 0.99983877, e_untreated: -0.31147541}).errors.e_itn).toContain('negative')
+    expect(check({nets: true, e_itn: '1'}, {gamma: 0.99983877, e_untreated: 1}).errors.e_itn).toContain('lower')
     expect(check({nets: true, e_untreated: '0.6'}).errors.e_untreated).toContain('lower')
     expect(check({nets: true, e_untreated: '0.4'}).errors).toEqual({})
   })
@@ -69,6 +70,25 @@ describe('parameter editing', () => {
     expect(active.errors).toEqual({})
     expect(active.warnings.join(' ')).toContain('No mosquitoes')
     expect(active.warnings.join(' ')).not.toContain('No infection source')
+  })
+})
+
+describe('linked input previews', () => {
+  const initial = defaults.resolved_defaults
+  const changed = { gamma: 0.6, e_untreated: 0.4 }
+  it('withholds the previous preview while a new edit is in flight', () => {
+    const old = {key: 'previous', values: changed}
+    expect(matchingLinks('next', old, 'default', initial)).toEqual({values: undefined, pending: true})
+    expect(matchingLinks('next', {key: 'next', values: changed}, 'default', initial))
+      .toEqual({values: changed, pending: false, error: undefined})
+  })
+  it('immediately restores engine defaults when a pending edit is reverted', () => {
+    expect(matchingLinks('default', {key: 'other', values: changed}, 'default', initial))
+      .toEqual({values: initial, pending: false})
+  })
+  it('surfaces failure only for the matching revision', () => {
+    expect(matchingLinks('next', {key: 'next', error: 'Offline'}, 'default', initial))
+      .toEqual({values: undefined, pending: false, error: 'Offline'})
   })
 })
 

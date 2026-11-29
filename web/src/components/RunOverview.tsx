@@ -65,7 +65,7 @@ export function ModelNotes({run, day}: {run: Run; day:number}) {
   return <section className="card model-notes">
     <h2><span className="heading-icon"><Icon name="notes"/></span>Model notes</h2>
     <ul>{notes.map(note => <li key={note}>{note}</li>)}</ul>
-    {run.warnings.length > 0 && <details className="run-warnings"><summary><Icon name="alert" size={15}/>
+    {run.warnings.length > 0 && <details className="run-warnings" id="run-warnings"><summary><Icon name="alert" size={15}/>
       Run warnings ({run.warnings.length})<Icon name="chevron" size={14}/></summary>
       <ul>{run.warnings.map(w => <li key={w}>{w}</li>)}</ul></details>}
   </section>

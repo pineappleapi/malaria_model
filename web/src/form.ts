@@ -31,15 +31,7 @@ export function readNumber(value: Draft[Field]): number | undefined {
   return Number.isFinite(number) ? number : undefined
 }
 
-// These two linked form values provide immediate display and validation. The engine
-// receives null for links and resolves both values independently for each run.
-export function linkedValue(field: 'gamma' | 'e_untreated', draft: Draft): number | undefined {
-  const source = readNumber(draft[field === 'gamma' ? 'alpha' : 'e_itn'])
-  if (source === undefined) return undefined
-  return field === 'gamma' ? 1 - source : 1 - (1 - source) / 0.61
-}
-
-export function validate(draft: Draft, defaults: Defaults) {
+export function validate(draft: Draft, defaults: Defaults, links?: Partial<Defaults['resolved_defaults']>) {
   const params = { ...defaults.params }
   const errors: Errors = {}
   const warnings: string[] = []
@@ -81,7 +73,7 @@ export function validate(draft: Draft, defaults: Defaults) {
     errors.H0 = 'The village needs at least one person.'
   }
   if (params.nets) {
-    const efficacy = params.e_untreated ?? linkedValue('e_untreated', draft)
+    const efficacy = params.e_untreated ?? links?.e_untreated
     const key = params.e_untreated === null ? 'e_itn' : 'e_untreated'
     if (efficacy !== undefined && efficacy >= params.e_itn)
       errors[key] = 'Untreated efficacy must be lower than ITN efficacy.'
@@ -92,7 +84,8 @@ export function validate(draft: Draft, defaults: Defaults) {
   if (params.HM0 + params.IM0 === 0) warnings.push('No mosquitoes — no transmission will occur.')
   if (params.S0 === 0 && params.IM0 === 0 && !(params.relapse && params.Rm0 > 0 && params.q > 0 && params.p > 0))
     warnings.push('No infection source — the disease cannot start.')
-  if (params.dt === 1 && (params.gamma ?? (1 - params.alpha)) + params.kappa + params.alpha + params.mu > 1)
+  const recovery = params.gamma ?? links?.gamma
+  if (params.dt === 1 && recovery !== undefined && recovery + params.kappa + params.alpha + params.mu > 1)
     warnings.push('Sick outflow exceeds 100%/day. Values may be clipped. Consider Δt = 0.1.')
   return { params, errors, warnings }
 }

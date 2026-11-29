@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Defaults, Field, SwitchKey } from '../types'
-import { linkedValue, names, type Draft, type Errors } from '../form'
+import { names, type Draft, type Errors } from '../form'
 import { Icon } from './Icon'
 
 export type DrawerMode = 'closed' | 'modal' | 'pinned'
 interface Props {
   mode: DrawerMode; setMode: (mode: DrawerMode) => void; allowPin: boolean
   defaults: Defaults; draft: Draft; errors: Errors; warnings: string[]
+  links?: Partial<Defaults['resolved_defaults']>
+  linkError?: string; linksPending: boolean; retryLinks: () => void
   onChange: (key: Field, value: Draft[Field]) => void
   onRun: () => void; busy: boolean
 }
@@ -30,14 +32,14 @@ const groups: { title: string; fields: Field[]; when?: SwitchKey }[] = [
   { title: 'Net costs', fields: ['h', 'k', 'u_itn', 'u_unt'], when: 'nets' },
 ]
 
-function ParameterField({ field, defaults, draft, errors, onChange }: {
+function ParameterField({ field, defaults, draft, errors, onChange, links }: {
   field: Field
-} & Pick<Props, 'defaults' | 'draft' | 'errors' | 'onChange'>) {
+} & Pick<Props, 'defaults' | 'draft' | 'errors' | 'onChange' | 'links'>) {
   const id = useId()
   const [help, setHelp] = useState(false)
   const meta = defaults.fields[field]
   const linked = meta.derived_from !== null && draft[field] === null
-  const derived = field === 'gamma' || field === 'e_untreated' ? linkedValue(field, draft) : undefined
+  const derived = field === 'gamma' || field === 'e_untreated' ? links?.[field] : undefined
   const value = linked ? (derived === undefined ? '' : Number(derived.toPrecision(12))) : String(draft[field] ?? '')
   const describe = [errors[field] && id + '-error', help && id + '-help', id + '-unit'].filter(Boolean).join(' ')
   return <div className="parameter-field">
@@ -56,9 +58,9 @@ function ParameterField({ field, defaults, draft, errors, onChange }: {
           </option>)}
         </select> :
         <input id={id} type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
-          readOnly={linked} value={value} aria-invalid={!!errors[field]} aria-describedby={describe}
+          readOnly={linked} value={value} placeholder={linked ? 'Linked value…' : undefined} aria-invalid={!!errors[field]} aria-describedby={describe}
           onChange={event => onChange(field, event.target.value)} />}
-      {meta.derived_from && <button className="lock-button" aria-label={(linked ? 'Unlock ' : 'Link ') + names[field]}
+      {meta.derived_from && <button className="lock-button" disabled={linked && derived === undefined} aria-label={(linked ? 'Unlock ' : 'Link ') + names[field]}
         title={linked ? 'Unlock to edit' : 'Use linked value'} onClick={() =>
           onChange(field, linked ? String(derived ?? '') : null)}><Icon name={linked ? 'lock' : 'unlock'} size={16}/></button>}
     </div>
@@ -72,7 +74,7 @@ function ParameterField({ field, defaults, draft, errors, onChange }: {
   </div>
 }
 
-function FieldGroup({ group, ...props }: { group: typeof groups[number] } & Pick<Props, 'draft' | 'defaults' | 'onChange' | 'errors'>) {
+function FieldGroup({ group, ...props }: { group: typeof groups[number] } & Pick<Props, 'draft' | 'defaults' | 'onChange' | 'errors' | 'links'>) {
   const [expanded, setExpanded] = useState(group.title === 'Run settings' || !!group.when)
   const fields = group.fields
   const invalid = fields.some(key => !!props.errors[key])
@@ -84,7 +86,8 @@ function FieldGroup({ group, ...props }: { group: typeof groups[number] } & Pick
   </details>
 }
 
-export function Parameters({ mode, setMode, allowPin, defaults, draft, onChange, warnings, errors, busy, onRun }: Props) {
+export function Parameters({ mode, setMode, allowPin, defaults, draft, onChange, warnings, errors, busy, onRun,
+  links, linkError, linksPending, retryLinks }: Props) {
   const modal = useRef<HTMLDialogElement>(null)
   const close = () => setMode('closed')
   useEffect(() => {
@@ -111,12 +114,15 @@ export function Parameters({ mode, setMode, allowPin, defaults, draft, onChange,
           <span className="switch-track" aria-hidden="true"/>
         </label>)}</div>
       {groups.filter(group => !group.when || draft[group.when]).map(group =>
-        <FieldGroup key={group.title} group={group} {...{ defaults, draft, onChange, errors }}/>)}
+        <FieldGroup key={group.title} group={group} {...{ defaults, draft, onChange, errors, links }}/>)}
       {warnings.length > 0 && <div className="form-advisories"><h3><Icon name="alert" size={15}/>Input notes</h3>
         {warnings.map(warning => <p key={warning}>{warning}</p>)}</div>}
       {errorCount > 0 && <p className="field-error" role="alert">Check {errorCount} {errorCount === 1 ? 'input' : 'inputs'} before running.</p>}
     </div>
-    <div className="drawer-footer"><button className="primary" disabled={busy || errorCount > 0}
+    <div className="drawer-footer">
+      {linksPending && <p className="drawer-status" role="status">Updating linked values…</p>}
+      {linkError && <div className="drawer-status" role="alert">Could not update linked values. <button className="text-button" onClick={retryLinks}>Retry</button></div>}
+      <button className="primary" disabled={busy || errorCount > 0}
       onClick={() => { if (mode === 'modal') close(); onRun() }}><Icon name="play" size={15}/>Run simulation</button></div>
   </>
   return mode === 'pinned' ? <aside className="parameter-drawer pinned" aria-labelledby="parameters-title">{content}</aside> :

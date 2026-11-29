@@ -1,9 +1,9 @@
 """Parameter metadata and named scenarios for the simulator's input form."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from malaria_sim.params import ALLOWED_STEPS, PRESETS, Params
@@ -52,6 +52,16 @@ class PresetResponse(BaseModel):
     id: str
     label: str
     params: Params
+
+
+@router.get("/linked-values")
+def get_linked_values(
+    alpha: Annotated[float, Query(ge=0, le=1, allow_inf_nan=False)],
+    e_itn: Annotated[float, Query(ge=0, le=1, allow_inf_nan=False)],
+) -> ResolvedDefaults:
+    """Preview linked form inputs using the same paper §§3.2, 3.5 engine properties as a run."""
+    params = Params(alpha=alpha, e_itn=e_itn)
+    return ResolvedDefaults(gamma=params.recovery_rate, e_untreated=params.untreated_efficacy)
 
 
 _FIELDS = {

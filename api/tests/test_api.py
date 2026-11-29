@@ -50,6 +50,20 @@ def assert_run(result, params):
     assert result["warnings"] == expected["warnings"]
 
 
+@pytest.mark.parametrize("alpha,efficacy", [(0.00016123, 0.5), (0.3, 0.75), (1, 0), (0, 1)])
+def test_live_linked_form_values_use_the_engine(alpha, efficacy):
+    preview = ok("GET", "/api/linked-values", params={"alpha": alpha, "e_itn": efficacy}).json()
+    params = Params(alpha=alpha, e_itn=efficacy)
+    assert preview == {"gamma": params.recovery_rate, "e_untreated": params.untreated_efficacy}
+
+
+@pytest.mark.parametrize("key,value", [("alpha", "nan"), ("alpha", "1e500"), ("e_itn", -0.1), ("e_itn", 1.001)])
+def test_linked_preview_rejects_invalid_sources(key, value):
+    response = request("GET", "/api/linked-values", params={"alpha": 0, "e_itn": 0, key: value})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["query", key]
+
+
 def test_defaults_and_presets_match_the_engine():
     defaults = ok("GET", "/api/defaults").json()
     assert defaults["params"] == Params().model_dump(mode="json")
@@ -204,7 +218,7 @@ def test_swagger_ui_and_openapi_cover_all_routes():
     assert docs.headers["content-type"].startswith("text/html")
     assert "/openapi.json" in docs.text
     paths = ok("GET", "/openapi.json").json()["paths"]
-    for path in ("/api/defaults", "/api/presets"):
+    for path in ("/api/defaults", "/api/presets", "/api/linked-values"):
         assert "application/json" in paths[path]["get"]["responses"]["200"]["content"]
     for path in ("/api/simulate", "/api/compare", "/api/sensitivity", "/api/export/csv"):
         endpoint = paths[path]["post"]
