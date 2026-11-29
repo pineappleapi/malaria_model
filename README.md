@@ -4,8 +4,28 @@ An interactive simulator for a discrete-time malaria transmission model with opt
 
 **Authors:** Paula Sophia V. Macalindong, Genesis B. Makabenta
 
-## Status
-Phase 1 provides the Python engine and command-line runner. Phase 2 exposes the same engine through a FastAPI service. The dashboard begins in Phase 3 of [the project plan](docs/PLAN.md).
+## Open the simulator
+
+Install Python 3.11+ and Node.js 22.12+ with npm. From a clean checkout of this branch, run:
+
+```powershell
+python scripts/dev.py
+```
+
+The launcher creates a local Python environment, installs the application, builds the dashboard and serves it at [localhost:8000](http://127.0.0.1:8000). Use `--port 8011` if port 8000 is busy. On systems with Make, `make dev` runs the same launcher. With Docker Engine running, `docker compose up --build` serves the same dashboard. For revision-tagged container exports, set the build environment variable `ENGINE_REVISION` to the output of `git rev-parse --short HEAD`.
+
+Choose a preset and click **Run**. The playback bar can step by day or jump to the final summary. **Compare** overlays a second scenario at the same horizon and time step. **Sensitivity** varies one input at a time. **Files** saves or loads a scenario and exports daily results. Each chart has a menu for PNG, SVG and exact daily values. The baseline opens with the completed 200-day example.
+
+## Paper and reproducibility
+
+The [paper](paper/paper.pdf) and [editable LaTeX](paper/paper.tex) accompany the software. They report results from the classroom model. To reproduce its numerical tables and figures from the repository root:
+
+```powershell
+.\.venv\Scripts\python -m pip install -e ".[api,report,test]"
+.\.venv\Scripts\python -m malaria_sim report --out results/paper
+```
+
+To rebuild the PDF with recorded interface screenshots, install Tectonic and run `python paper/build.py` in the activated environment. See the [project plan](docs/PLAN.md) for the original acceptance criteria.
 
 ## Run the model
 
@@ -43,7 +63,7 @@ Open [the interactive API documentation](http://127.0.0.1:8000/docs). To reprodu
 | --- | --- |
 | `GET /api/defaults` | Editable defaults, linked values, units, bounds and input help |
 | `GET /api/presets` | The nine named scenarios and their full parameter objects |
-| `POST /api/simulate` | Daily stocks, flows, summary and warnings. The series names `F`, `G` and `J` denote the two daily infection flows and cumulative human infections. |
+| `POST /api/simulate` | Daily stocks, flows, summary and warnings. Passing `?check_convergence=true` also compares the endpoint against a half-step run. The series names `F`, `G` and `J` denote the two daily infection flows and cumulative human infections. |
 | `POST /api/compare` | Two trajectories, numeric differences (scenario minus reference), infections averted, and the cost per infection averted for a qualifying comparison |
 | `POST /api/sensitivity` | One summary per input value, in request order. Set `include_series` to true to include trajectories. |
 | `POST /api/export/csv` | A downloadable UTF-8 CSV for the supplied parameters, with engine version and export time |
@@ -64,7 +84,11 @@ CLAUDE.md                  Working rules for Claude Code
 engine/malaria_sim/        Simulation, inputs, summaries, CSV and CLI
 engine/tests/              Phase 1 verification
 api/                       FastAPI endpoints, request schemas and API tests
+web/                       Dashboard, parameter controls, charts and browser tests
+paper/                     ACM paper, editable source and rebuild scripts
+scripts/dev.py             Single-command local launcher
 ```
 
-## Planned stack
-Python engine (NumPy/pandas) · FastAPI · React + Vite + TypeScript · Apache ECharts · HTML Canvas · Poppins
+## Browser checks
+
+In `web/`, run `npm ci`, `npm run build`, `npm test`, `npx playwright install`, then `npm run test:e2e`. The tests start a private server on port 8814. They exercise the compiled dashboard, verify downloads, and check keyboard navigation and WCAG A/AA rules. For an installed Microsoft Edge, set `TEST_EDGE=1`. Set `SIMULATOR_TEST_URL` to test an already-running instance.

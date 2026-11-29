@@ -10,6 +10,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY engine/malaria_sim/ engine/malaria_sim/
 COPY api/ api/
+COPY web/src/theme/tokens.json web/src/theme/tokens.json
 RUN pip install --no-cache-dir ".[api]"
 COPY --from=dashboard /src/web/dist web/dist
 ARG ENGINE_REVISION

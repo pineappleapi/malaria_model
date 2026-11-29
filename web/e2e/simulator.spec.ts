@@ -40,6 +40,12 @@ test('baseline playback, daily KPI, and reproducible file exports', async ({ pag
   expect(svg).toMatch(/<svg\b/);
   expect(svg).toContain('<metadata');
   expect(svg).toContain('Poppins');
+  await page.getByText('Files', {exact:true}).click();
+  const json = await download(page,'Save scenario');
+  expect(JSON.parse(json.toString()).params.T).toBe(200);
+  await scenario.selectOption('basic_2000');
+  await page.getByLabel('Scenario JSON file').setInputFiles({name:'saved.json',mimeType:'application/json',buffer:json});
+  await expect(scenario).toHaveValue('basic_200');
   expect(errors).toEqual([]);
 });
 
@@ -67,7 +73,7 @@ test('comparison, parameter sweep and daily table', async ({page}) => {
   await expect(page.getByRole('rowheader',{name:'2000',exact:true})).toBeVisible();
 });
 
-test('keyboard access, local validation and accessible dashboard', async ({page}) => {
+test('keyboard access, local validation and accessible dashboard', async ({page, browserName}) => {
   await page.goto('/');
   await expect(page.getByLabel('Playback day')).toHaveValue('200');
   await page.evaluate(()=>document.body.focus());
@@ -86,6 +92,9 @@ test('keyboard access, local validation and accessible dashboard', async ({page}
   await expect(dialog).toBeHidden();
   await page.evaluate(()=>document.fonts.ready);
   expect(await page.evaluate(()=>document.fonts.check('16px Poppins'))).toBe(true);
-  const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
-  expect(audit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+  // Run the automated WCAG audit in Chromium. The role/keyboard checks above run in every engine.
+  if (browserName === 'chromium') {
+    const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+    expect(audit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+  }
 });

@@ -21,6 +21,9 @@ package-dir = {malaria_sim = "engine/malaria_sim", api = "api"}
 [tool.setuptools.package-data]
 malaria_sim = ["assets/*.ttf", "assets/*.csv", "assets/OFL.txt"]
 
+[tool.setuptools.data-files]
+"share/malaria_sim" = ["web/src/theme/tokens.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["engine/tests", "api/tests"]
 pythonpath = [".", "engine"]

@@ -33,6 +33,10 @@ function tableCSV(name: string, run: Run, context: object, header: string[], row
 
 type OnComparison = (result: {cost_per_infection_averted: number | null; referenceLabel: string}) => void;
 
+function referenceName(preset: Preset) {
+  return preset.id === 'basic_200' ? 'Baseline' : preset.label.split(' · ')[0];
+}
+
 function Compare({ run, presets, onComparison }: {run: Run; presets: Preset[]; onComparison?: OnComparison}) {
   const [choice, setChoice] = useState('basic_200');
   const [saved, setSaved] = useState<Params | null>(null);
@@ -46,16 +50,15 @@ function Compare({ run, presets, onComparison }: {run: Run; presets: Preset[]; o
   useEffect(() => {
     const controller = new AbortController();
     setResult(null); setError('');
-    const ref = choice === 'saved' ? saved : choice === 'no-nets' ? { ...run.meta.params, nets: false } :
-      presets.find(p => p.id === choice)?.params;
+    const preset = presets.find(p => p.id === choice);
+    const ref = choice === 'saved' ? saved : choice === 'no-nets' ? { ...run.meta.params, nets: false } : preset?.params;
+    const label = preset ? referenceName(preset) : choice === 'saved' ? 'Imported scenario' : 'Same settings, nets off';
     if (ref) {
       const reference = { ...ref, T: run.meta.params.T, dt: run.meta.params.dt };
       api<Comparison>('compare', { scenario: run.meta.params, reference }, controller.signal)
         .then(data => {
           if (controller.signal.aborted) return;
           setResult(data);
-          const label = choice === 'saved' ? 'Imported scenario' : choice === 'no-nets' ?
-            'Same settings, nets off' : presets.find(p => p.id === choice)?.label ?? choice;
           notify.current?.({cost_per_infection_averted:data.cost_per_infection_averted, referenceLabel:label});
         })
         .catch(e => { if (!controller.signal.aborted) setError(e.message); });
@@ -65,7 +68,8 @@ function Compare({ run, presets, onComparison }: {run: Run; presets: Preset[]; o
   return <div className="analysis-stack">
     <section className="analysis-card analysis-controls" aria-label="Comparison settings">
       <label>Reference scenario<select value={choice} onChange={e => setChoice(e.target.value)}>
-        {presets.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+        {presets.filter(p => p.id === 'basic_200' || !p.id.startsWith('basic_')).map(p =>
+          <option key={p.id} value={p.id}>{referenceName(p)}</option>)}
         <option value="no-nets">Same settings, nets off</option>{saved && <option value="saved">Imported scenario</option>}
       </select></label>
       <button type="button" onClick={() => file.current?.click()}>Import reference</button>
