@@ -1,27 +1,21 @@
-"""T16 verifies PLAN §5 through a test-only HTTP boundary."""
+"""T16 verifies PLAN §5 through the simulator's HTTP endpoint."""
 
 import asyncio
 
 import httpx
 import pytest
-from fastapi import FastAPI
 from pydantic import ValidationError
 
+from api.main import app
 from malaria_sim.params import ALLOWED_STEPS, PRESETS, Params, get_preset
 
 
 @pytest.fixture(scope="module")
 def post_params():
-    """Expose the actual engine schema to FastAPI without shipping a P1 API."""
-    app = FastAPI()
-
-    @app.post("/parameters")
-    def validate(params: Params):
-        return params.model_dump()
-
+    """Send each set of parameters to the production Phase 2 route."""
     async def submit(payload):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            return await client.post("/parameters", json=payload)
+            return await client.post("/api/simulate", json=payload)
 
     def post(payload):
         return asyncio.run(submit(payload))
@@ -87,7 +81,7 @@ def test_t16_valid_boundaries_and_number_formats(post_params):
         "u_itn": 1000, "u_unt": 0, "T": 20_000, "dt": 0.01,
     })
     assert response.status_code == 200
-    payload = response.json()
+    payload = response.json()["meta"]["params"]
     assert payload["b"] == 0.000092 and payload["mu"] == 0.00001945
     assert payload["T"] / payload["dt"] == 2_000_000
     for dt in ALLOWED_STEPS:

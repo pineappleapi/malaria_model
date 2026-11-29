@@ -5,7 +5,7 @@ An interactive simulator for a discrete-time malaria transmission model with opt
 **Authors:** Paula Sophia V. Macalindong, Genesis B. Makabenta
 
 ## Status
-Phase 1 implements the Python engine and command-line runner. The API and dashboard are later milestones in [the project plan](docs/PLAN.md).
+Phase 1 provides the Python engine and command-line runner. Phase 2 exposes the same engine through a FastAPI service. The dashboard begins in Phase 3 of [the project plan](docs/PLAN.md).
 
 ## Run the model
 
@@ -28,6 +28,28 @@ The tests compare all six scenarios in plan §8.2 with the table at its publishe
 
 The baseline gives 2,776.48 cumulative infection events at day 200 and 46,099.58 at day 2,000. Under the 60% treated-net preset, the day-2,000 total is 33,629.69. At day 11,500 the baseline still has 0.010072 expected mosquitoes and 8.113 new infection events in the last day. The transmission equation uses the infected fraction of mosquitoes, so a population below one does not imply that transmission has stopped.
 
+## Run the API
+
+From the repository root in your Python environment:
+
+```powershell
+python -m pip install -e ".[api,test]"
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+Open [the interactive API documentation](http://127.0.0.1:8000/docs). To reproduce the 200-day baseline, open `POST /api/simulate`, choose **Try it out**, replace the example body with `{}`, and select **Execute**. The response includes days 0–200 and a final `metrics.J` of about 2,776.48.
+
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /api/defaults` | Editable defaults, linked values, units, bounds and input help |
+| `GET /api/presets` | The nine named scenarios and their full parameter objects |
+| `POST /api/simulate` | Daily stocks, flows, summary and warnings. The series names `F`, `G` and `J` denote the two daily infection flows and cumulative human infections. |
+| `POST /api/compare` | Two trajectories, numeric differences (scenario minus reference), infections averted, and the cost per infection averted for a qualifying comparison |
+| `POST /api/sensitivity` | One summary per input value, in request order. Set `include_series` to true to include trajectories. |
+| `POST /api/export/csv` | A downloadable UTF-8 CSV for the supplied parameters, with engine version and export time |
+
+For example, send `{"scenario":{"T":2000,"nets":true,"c":0.6},"reference":{"T":2000}}` to the comparison endpoint. A sweep uses `{"base":{"T":2000,"nets":true},"param":"c","values":[0,0.3,0.6]}`. Each sweep accepts up to 64 values and two million combined time steps. Requests for trajectories also have a 60,000-row limit including day zero for each run. Invalid requests return HTTP 422 with the relevant field under `detail[].loc`. The schema is at [openapi.json](http://127.0.0.1:8000/openapi.json).
+
 ## Repository layout
 ```
 docs/
@@ -41,6 +63,7 @@ docs/
 CLAUDE.md                  Working rules for Claude Code
 engine/malaria_sim/        Simulation, inputs, summaries, CSV and CLI
 engine/tests/              Phase 1 verification
+api/                       FastAPI endpoints, request schemas and API tests
 ```
 
 ## Planned stack

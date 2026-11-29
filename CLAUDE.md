@@ -19,3 +19,5 @@ From the repository root in an active Python 3.11 virtual environment:
 - Install engine and test dependencies with `python -m pip install -e ".[test]"`.
 - Run the engine tests with `python -m pytest -q --cov=malaria_sim`.
 - Run a scenario with `python -m malaria_sim run --preset basic_2000 --out results`.
+- Install the API and its tests with `python -m pip install -e ".[api,test]"`, then start it with `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000`.
+- Run the complete engine and API suite with `python -m pytest -q`.
