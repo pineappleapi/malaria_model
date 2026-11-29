@@ -3,6 +3,7 @@
 from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version as package_version
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -32,7 +33,8 @@ def engine_version() -> str:
             return f"{release} ({revision}{'-modified' if status else ''})"
         except (OSError, subprocess.SubprocessError):
             pass
-    return release
+    build_revision = os.environ.get("MALARIA_ENGINE_REVISION")
+    return f"{release} ({build_revision})" if build_revision else release
 
 
 def to_csv(

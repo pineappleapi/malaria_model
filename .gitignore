@@ -9,3 +9,5 @@ dist/
 *.egg-info/
 .coverage
 results/
+web/test-results/
+web/playwright-report/

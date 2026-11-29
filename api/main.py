@@ -2,12 +2,15 @@
 
 from datetime import datetime, timezone
 from math import isfinite
+from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 
+from malaria_sim.diagnostics import convergence_warning
 from malaria_sim.export import engine_version, to_csv
 from malaria_sim.metrics import compare as compare_metrics
 from malaria_sim.metrics import summarize
@@ -65,9 +68,13 @@ def trajectory(params: Params, frame: pd.DataFrame, metrics: RunMetrics) -> RunR
 
 
 @app.post("/api/simulate", response_model=RunResponse)
-def simulate_scenario(params: Params) -> RunResponse:
+def simulate_scenario(params: Params, check_convergence: bool = False) -> RunResponse:
     """Return every day of a scenario, the final summary and numerical warnings."""
     frame, metrics = evaluate(params)
+    if check_convergence:
+        warning = convergence_warning(params, metrics.J)
+        if warning:
+            metrics = metrics.model_copy(update={"warnings": [*metrics.warnings, warning]})
     return trajectory(params, frame, metrics)
 
 
@@ -126,3 +133,8 @@ def export_csv(params: Params) -> Response:
     body = to_csv(params, frame, preset=preset, exported_at=datetime.now(timezone.utc),
                   version=ENGINE_VERSION)
     return CsvDownload(body, headers={"Content-Disposition": f'attachment; filename="{preset}.csv"'})
+
+
+web_dist = Path(__file__).resolve().parents[1] / "web" / "dist"
+if (web_dist / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=web_dist, html=True), name="dashboard")

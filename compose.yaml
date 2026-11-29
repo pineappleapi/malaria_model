@@ -1,0 +1,8 @@
+services:
+  simulator:
+    build:
+      context: .
+      args:
+        ENGINE_REVISION: ${ENGINE_REVISION:-}
+    ports:
+      - "127.0.0.1:8000:8000"
