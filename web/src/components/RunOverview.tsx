@@ -115,4 +115,3 @@ export function About() {
     </aside>
   </section>
 }
-

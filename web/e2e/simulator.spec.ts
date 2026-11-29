@@ -26,7 +26,9 @@ test('baseline playback, daily KPI, and reproducible file exports', async ({ pag
   await page.getByRole('button',{name:'Previous day'}).click();
   await expect(page.getByLabel('Playback day')).toHaveValue('199');
   await page.getByText('Files', {exact:true}).click();
-  const csv = (await download(page, 'Export CSV')).toString();
+  const csvBytes = await download(page, 'Export CSV');
+  expect(csvBytes.subarray(0,3).toString('hex')).toBe('efbbbf');
+  const csv = csvBytes.subarray(3).toString();
   expect(csv).toContain('# parameters=');
   const data = csv.trim().split(/\r?\n/).filter(line => !line.startsWith('#'));
   expect(data).toHaveLength(202);

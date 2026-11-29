@@ -12,7 +12,7 @@ Install Python 3.11+ and Node.js 22.12+ with npm. From a clean checkout of this 
 python scripts/dev.py
 ```
 
-The launcher creates a local Python environment, installs the application, builds the dashboard and serves it at [localhost:8000](http://127.0.0.1:8000). Use `--port 8011` if port 8000 is busy. On systems with Make, `make dev` runs the same launcher. With Docker Engine running, `docker compose up --build` serves the same dashboard. For revision-tagged container exports, set the build environment variable `ENGINE_REVISION` to the output of `git rev-parse --short HEAD`.
+On Windows with the Python launcher, use `py scripts/dev.py`. The launcher creates a local Python environment, installs the application, builds the dashboard and serves it at [localhost:8000](http://127.0.0.1:8000). Use `--port 8011` if port 8000 is busy. On systems with Make, `make dev` runs the same launcher. With Docker Engine running, `docker compose up --build` serves the same dashboard. For revision-tagged container exports, set the build environment variable `ENGINE_REVISION` to the output of `git rev-parse --short HEAD`.
 
 Choose a preset and click **Run**. The playback bar can step by day or jump to the final summary. **Compare** overlays a second scenario at the same horizon and time step. **Sensitivity** varies one input at a time. **Files** saves or loads a scenario and exports daily results. Each chart has a menu for PNG, SVG and exact daily values. The baseline opens with the completed 200-day example.
 
@@ -62,6 +62,7 @@ Open [the interactive API documentation](http://127.0.0.1:8000/docs). To reprodu
 | Endpoint | What it returns |
 | --- | --- |
 | `GET /api/defaults` | Editable defaults, linked values, units, bounds and input help |
+| `GET /api/linked-values` | A preview of the linked recovery rate and untreated-net efficacy calculated by the Python engine for the supplied alpha and treated-net efficacy |
 | `GET /api/presets` | The nine named scenarios and their full parameter objects |
 | `POST /api/simulate` | Daily stocks, flows, summary and warnings. Passing `?check_convergence=true` also compares the endpoint against a half-step run. The series names `F`, `G` and `J` denote the two daily infection flows and cumulative human infections. |
 | `POST /api/compare` | Two trajectories, numeric differences (scenario minus reference), infections averted, and the cost per infection averted for a qualifying comparison |
@@ -92,3 +93,5 @@ scripts/dev.py             Single-command local launcher
 ## Browser checks
 
 In `web/`, run `npm ci`, `npm run build`, `npm test`, `npx playwright install`, then `npm run test:e2e`. The tests start a private server on port 8814. They exercise the compiled dashboard, verify downloads, and check keyboard navigation and WCAG A/AA rules. For an installed Microsoft Edge, set `TEST_EDGE=1`. Set `SIMULATOR_TEST_URL` to test an already-running instance.
+
+The [verification notes](docs/QA.md) give the measured results and the teammate rerun procedure.

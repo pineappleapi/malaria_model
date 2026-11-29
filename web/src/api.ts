@@ -32,7 +32,10 @@ export async function api<T>(path: string, body?: unknown, signal?: AbortSignal)
 }
 
 export function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
+  // Excel uses the byte-order mark to detect UTF-8 when a CSV is opened directly.
+  const file = filename.toLowerCase().endsWith('.csv')
+    ? new Blob(['\uFEFF', blob], { type: 'text/csv;charset=utf-8' }) : blob
+  const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = url
   link.download = filename
@@ -41,4 +44,3 @@ export function download(blob: Blob, filename: string) {
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
-

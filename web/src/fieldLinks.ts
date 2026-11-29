@@ -57,4 +57,3 @@ export function useFieldLinks(draft: Draft | null, defaults: Defaults | null) {
   } : undefined
   return {...status, values, retry: () => { setReply(null); setAttempt(a => a + 1) }}
 }
-

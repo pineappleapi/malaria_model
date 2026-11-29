@@ -112,4 +112,3 @@ describe('scenario JSON interchange', () => {
     expect(() => importScenario(JSON.stringify({...params, nets: true, k: 7}), defaults)).toThrow('People per net')
   })
 })
-

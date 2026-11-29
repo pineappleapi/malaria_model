@@ -240,4 +240,3 @@ kbd { border: 1px solid var(--line); background: var(--bg-3); color: var(--text-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important }
 }
-

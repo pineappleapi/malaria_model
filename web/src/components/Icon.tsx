@@ -44,4 +44,3 @@ export function Icon({ name, size = 18, className, style }: {
     stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"
     className={className} style={style}><path d={paths[name]} /></svg>
 }
-

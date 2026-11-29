@@ -12,4 +12,3 @@ for (const [name, value] of Object.entries(tokens)) {
   document.documentElement.style.setProperty('--' + name, value)
 }
 createRoot(document.getElementById('root')!).render(<App />)
-
