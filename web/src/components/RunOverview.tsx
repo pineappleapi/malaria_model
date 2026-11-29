@@ -6,7 +6,8 @@ const fmt = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2})
 const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'})
 export function number(value: number | null | undefined) {
   if (value === null || value === undefined) return '—'
-  return value !== 0 && Math.abs(value) < 0.005 ? value.toExponential(2) : fmt.format(value)
+  const magnitude = Math.abs(value)
+  return (magnitude > 0 && magnitude < 0.005) || magnitude >= 1e9 ? value.toExponential(2) : fmt.format(value)
 }
 const percent = (value: number | null) => value === null ? '—' : number(value * 100) + '%'
 

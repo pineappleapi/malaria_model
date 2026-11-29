@@ -12,6 +12,8 @@ interface Props {
 }
 
 const assumption = new Set<Field>(['q', 'h', 'c', 'u_itn', 'u_unt'])
+const handout = new Set<Field>(['b', 'mu', 'alpha', 'gamma', 'kappa', 'beta', 'bm', 'dm', 'p',
+  'bm_max', 'dm_max', 'net_type', 'e_itn', 'k', 'u_itn', 'u_unt', 'T'])
 const extensionText: Record<SwitchKey, string> = {
   relapse: 'Remission and recurrent illness',
   seasonality: 'Annual mosquito cycle',
@@ -64,6 +66,7 @@ function ParameterField({ field, defaults, draft, errors, onChange }: {
       min="0" max="1" step="0.01" value={Math.min(1, Math.max(0, Number(value) || 0))}
       onChange={e => onChange('c', e.target.value)} />}
     <small id={id + '-unit'}>{meta.unit}{assumption.has(field) ? ' · assumption' : ''}
+      {handout.has(field) ? ' · handout default' : ''}
       {linked ? ' · linked to ' + (field === 'gamma' ? 'α' : 'ITN efficacy') : ''}</small>
     {errors[field] && <span id={id + '-error'} className="field-error">{errors[field]}</span>}
   </div>

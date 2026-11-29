@@ -57,7 +57,6 @@ export function App() {
   const navDialog = useRef<HTMLDialogElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const filesMenu = useRef<HTMLDetailsElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
   const activeRequest = useRef<AbortController | null>(null)
   const playback = usePlayback(run)
   const checked = useMemo(() => draft && defaults ? validate(draft, defaults) : null, [draft, defaults])
@@ -83,6 +82,15 @@ export function App() {
     if (menu) dialog?.showModal()
     return () => dialog?.close()
   }, [menu])
+
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      const details = filesMenu.current
+      if (details?.open && !details.contains(event.target as Node)) details.open = false
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -129,6 +137,7 @@ export function App() {
       if (controller.signal.aborted) return
       window.history.replaceState(null, '', '#simulate')
       setPage('simulate'); setRun(data); setComparison(null); setDay(0); setPlaying(true)
+      document.getElementById('workspace-main')?.focus({preventScroll: true})
     } catch (e) {
       if (controller.signal.aborted) return
       setError(e instanceof Error ? e.message : 'The simulation failed.')
@@ -197,7 +206,7 @@ export function App() {
       <Navigation page={page} engine={run?.meta.engine_version} onNavigate={() => setMenu(false)}/></dialog>}
     <div className="workstation">
       <header className="workspace-bar">
-        <button ref={menuButton} className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMenu(true)}><Icon name="menu"/></button>
+        <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMenu(true)}><Icon name="menu"/></button>
         <div className="scenario-picker"><label htmlFor="scenario">Scenario preset</label>
           <select id="scenario" value={presetId} disabled={!defaults} onChange={e => choosePreset(e.target.value)}>
             {(!presets.length || !presetId) && <option value={presets.length ? '' : 'basic_200'}>{presets.length ? 'Custom scenario' : 'Loading scenarios…'}</option>}
@@ -209,7 +218,7 @@ export function App() {
           <details className="files-menu" ref={filesMenu} onBlur={e => {
             if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) closeFiles()
           }} onKeyDown={e => { if (e.key === 'Escape') {closeFiles(); filesMenu.current?.querySelector('summary')?.focus()} }}>
-            <summary className="button"><Icon name="download" size={16}/><span>Files</span><Icon name="chevron" size={13}/></summary>
+            <summary className="button" aria-label="Files"><Icon name="download" size={16}/><span>Files</span><Icon name="chevron" size={13}/></summary>
             <div className="file-options">
               <button disabled={!run || exporting} onClick={exportCsv}>Export CSV</button>
               <button disabled={!checked || invalid} onClick={save}>Save scenario</button>

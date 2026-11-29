@@ -50,7 +50,8 @@ export function validate(draft: Draft, defaults: Defaults) {
   for (const key of Object.keys(defaults.fields) as Field[]) {
     if (key === 'relapse' || key === 'seasonality' || key === 'nets') continue
     const meta = defaults.fields[key]
-    const active = !meta.constraints_when || params[meta.constraints_when]
+    const switchKey = key === 'phase_day' ? 'seasonality' : meta.constraints_when
+    const active = !switchKey || params[switchKey]
     const value = draft[key]
     if (key === 'net_type') {
       if (typeof value !== 'string' || (active && !meta.choices?.includes(value))) {
