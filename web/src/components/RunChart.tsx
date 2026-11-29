@@ -118,7 +118,7 @@ export function RunChart({ run, day, kind, reference }: RunChartProps) {
     <header className="figure-header">
       <h2 id={id}>{title}</h2>
       <div className="figure-tools">
-        <button className="figure-scale" aria-label={`${title}: logarithmic scale`} aria-pressed={log} onClick={() => setLog(!log)} title="Switch linear or logarithmic scale">
+        <button className="figure-scale" aria-label={`${log ? 'Log' : 'Linear'} scale for ${title.toLowerCase()}. Switch to ${log ? 'linear' : 'logarithmic'} scale.`} aria-pressed={log} onClick={() => setLog(!log)} title="Switch linear or logarithmic scale">
           {log ? 'Log' : 'Linear'} <span aria-hidden="true">⇅</span>
         </button>
         <details ref={menu} className="figure-menu" onKeyDown={event => { if (event.key === 'Escape') { closeMenu(); menu.current?.querySelector('summary')?.focus() } }}>

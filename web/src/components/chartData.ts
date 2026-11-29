@@ -89,9 +89,10 @@ export function throughDay(trace: Trace, day: number, domain: Window, log: boole
   return visible
 }
 
+const axisNumbers = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 })
 export function compactValue(value: number): string {
   if (value >= 1e9 || (value > 0 && value < .001)) return value.toExponential(1)
-  return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(value)
+  return axisNumbers.format(value)
 }
 
 export function mixColors(from: string, to: string, fraction: number): string {

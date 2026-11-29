@@ -175,7 +175,7 @@ function Pane({ run, day, species }: { run: Run; day: number; species: Species }
       {!human && total < scale && <span className="population-threshold">{total === 0 ? 'No mosquitoes remain' : 'Below one full mosquito icon'}</span>}
     </div>
     <ul className="population-counters" aria-label={label + ' expected counts'}>
-      {keys.map((key, i) => (key !== 'Rm' || run.meta.params.relapse) &&
+      {keys.map((key, i) =>
         <li key={key} title={`${names[i]}: ${String(run.series[key][day])}`}><i style={{ background: colors[i] }} />{names[i]} <b>{concise(run.series[key][day])}</b></li>)}
       <li title={`Cumulative deaths: ${String(history.deaths[day])}`}><i style={{ background: tokens.dead }} />Dead <b>{concise(history.deaths[day])}</b></li>
     </ul>
@@ -189,6 +189,6 @@ export function PopulationCanvas({ run, day }: { run: Run; day: number }) {
     <header className="figure-header"><h2 id={id}>Population view</h2><span className="population-day">Day {current.toLocaleString('en')}</span></header>
     <Pane run={run} day={current} species="human" />
     <Pane run={run} day={current} species="mosquito" />
-    <p className="population-note">Icons show the model’s expected counts at the stated scale. Each icon represents a group.</p>
+    <p className="population-note">Icons show expected counts at the stated scale. The model tracks compartment totals.</p>
   </section>
 }

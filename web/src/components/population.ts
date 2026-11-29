@@ -86,7 +86,7 @@ export function buildScene(previous: Scene | undefined, frame: PopulationFrame, 
   const before = previous.actors
   const actors = statuses.map((status, slot) => {
     const prior = before[slot]
-    if (!prior) return { status, previousColor: colors[status], changed: old, born: now }
+    if (!prior) return { status, previousColor: colors[0], changed: now, born: now }
     if (prior.status === status) return prior
     return { status, previousColor: colors[prior.status], changed: now, born: prior.born }
   })
@@ -104,14 +104,18 @@ export function buildScene(previous: Scene | undefined, frame: PopulationFrame, 
   const turnover = Math.max(0, Math.min(dead - dropped, born, room, actors.length))
   const malariaShare = (frame.malariaDeaths - previous.frame.malariaDeaths) / (frame.deaths - previous.frame.deaths || 1)
   const rng = random(frame.day * 349 + before.length * 47)
-  const available = actors.map((_, i) => i).filter(i => i < before.length && !ghosts.some(ghost => ghost.slot === i))
+  const flashing = new Set(ghosts.map(ghost => ghost.slot))
+  const available = actors.map((_, i) => i).filter(i => i < before.length && !flashing.has(i))
+  const healthy = available.filter(i => actors[i].status === 0)
   for (let i = 0; i < turnover && available.length; i++) {
     const sick = rng() < malariaShare ? available.filter(slot => before[slot].status === 1) : []
     const candidates = sick.length ? sick : available
     const slot = candidates[Math.floor(rng() * candidates.length)]
     available.splice(available.indexOf(slot), 1)
     ghosts.push({ slot, time: now, death: true, color: colors[before[slot].status] })
-    actors[slot] = { ...actors[slot], born: now }
+    const healthyIndex = actors[slot].status === 0 ? healthy.indexOf(slot) : Math.floor(rng() * healthy.length)
+    const birthSlot = healthyIndex >= 0 ? healthy.splice(healthyIndex, 1)[0] : undefined
+    if (birthSlot !== undefined) actors[birthSlot] = { ...actors[birthSlot], born: now }
   }
   return { frame, actors, ghosts }
 }

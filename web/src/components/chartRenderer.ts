@@ -53,14 +53,18 @@ export function options(plot: Plot, day: number, paper?: 'light' | 'dark'): ECha
   })
   // Keep the scale stationary during playback so vertical motion represents a real change.
   let max = 0, minPositive = Infinity
-  for (const trace of plot.traces) for (const point of trace.points) {
-    if (typeof point[1] === 'number') {
-      max = Math.max(max, point[1])
-      if (point[1] > 0) minPositive = Math.min(minPositive, point[1])
-    }
+  for (const trace of plot.traces) for (let day = plot.domain[0]; day <= plot.domain[1]; day++) {
+    const value = trace.source[day]
+    max = Math.max(max, value)
+    if (value > 0) minPositive = Math.min(minPositive, value)
   }
-  const factor = 10 ** Math.floor(Math.log10(max || 1))
-  const linearMax = Math.ceil(max / factor / .25) * .25 * factor || 1
+  const targetTick = (max || 1) / 5
+  const magnitude = Math.max(Number.MIN_VALUE, 10 ** Math.floor(Math.log10(targetTick)))
+  const tick = [1, 2, 2.5, 5, 10].reduce((best, step) =>
+    Math.abs(step - targetTick / magnitude) < Math.abs(best - targetTick / magnitude) ? step : best) * magnitude
+  const linearMax = Math.min(Number.MAX_VALUE, Math.ceil((max || 1) / tick) * tick)
+  const logMin = minPositive < Infinity ? Math.max(Number.MIN_VALUE, 10 ** Math.floor(Math.log10(minPositive))) : .1
+  const logMax = max > 0 ? Math.min(Number.MAX_VALUE, 10 ** Math.ceil(Math.log10(max))) : 1
   const label = { ...styles, formatter: compactValue, hideOverlap: true, margin: 9 }
   return {
     animation: false,
@@ -76,8 +80,9 @@ export function options(plot: Plot, day: number, paper?: 'light' | 'dark'): ECha
       name: paper ? 'Day' : '', nameLocation: 'middle', nameGap: 35, nameTextStyle: styles,
       axisLine: { show: true, lineStyle: { color: grid } }, axisTick: { show: false },
       axisLabel: { ...label, formatter: (v: number) => Number.isInteger(v) ? v.toLocaleString('en') : '' }, splitLine: { show: false } },
-    yAxis: { type: plot.log ? 'log' : 'value', min: plot.log ? (minPositive < Infinity ? Math.max(1e-300, 10 ** Math.floor(Math.log10(minPositive))) : .1) : 0,
-      max: plot.log ? (max > 0 ? Math.min(Number.MAX_VALUE, 10 ** Math.ceil(Math.log10(max * (max === minPositive ? 1.01 : 1)))) : 1) : linearMax,
+    yAxis: { type: plot.log ? 'log' : 'value', min: plot.log ? logMin : 0,
+      max: plot.log ? (logMax === logMin ? Math.min(Number.MAX_VALUE, logMax * 10) : logMax) : linearMax,
+      interval: plot.log ? undefined : tick,
       name: paper ? unit : '', nameGap: 12, nameTextStyle: styles,
       splitNumber: 4, axisTick: { show: false }, axisLine: { show: false },
       axisLabel: label, splitLine: { lineStyle: { color: grid, type: 'dashed', opacity: .85 } } },
