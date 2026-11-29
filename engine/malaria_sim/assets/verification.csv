@@ -1,0 +1,18 @@
+test,check,cases,result
+T1,Zero transmission,1,Pass
+T2,No infection source,1,Pass
+T3,No mosquitoes,1,Pass
+T4,Human mass balance,2,Pass
+T5,Mosquito balance and analytic total,2,Pass
+T6,Nonnegativity and clipping,1,Pass
+T7,Baseline hand calculation,1,Pass
+T8,Zero relapse share,1,Pass
+T9,Annual extrema and mean,1,Pass
+T10,Net transmission coefficient,2,Pass
+T11,Untreated efficacy,1,Pass
+T12,Household rounding and cost,5,Pass
+T13,Step refinement,2,Pass
+T14,Repeatable exports,1,Pass
+T15,Sensitivity directions,2,Pass
+T16,Input validation and finite arithmetic,81,Pass
+T17,Independent daily reference values,3,Pass

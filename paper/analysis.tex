@@ -1,0 +1,123 @@
+\section{Program codes in Python}
+\subsection{Software architecture}
+The Python engine evaluates every numerical trajectory. Figure~\ref{fig:architecture} traces its two consumers. The HTTP API validates inputs and returns daily series, metrics and warnings. The web client scrubs those arrays by day. The command-line runner and paper generator import the same engine directly.
+
+\begin{figure}[htb]\centering
+\includegraphics[width=\columnwidth]{generated/architecture.png}
+\caption{Two consumers of the Python engine. The API supplies the interface and the CLI supplies the paper.}
+\Description{The engine branches to FastAPI and the report CLI. These produce the browser interface and paper outputs respectively.}\label{fig:architecture}
+\end{figure}
+
+\subsection{Core integration}
+The functions \texttt{step} and \texttt{simulate} share an update closure. It evaluates flows from the opening stocks, checks the unprojected values for finite arithmetic, then clips and records any negative components. Smaller steps are integrated over each day before storing closing stocks and flow totals. Day zero records initial stocks and zero elapsed flows. The complete functions appear in Appendix~\ref{sec:appendix}. This excerpt forms the cumulative outputs from daily integrated flows.
+\begin{lstlisting}[language=Python]
+data["cum_infections_J"] = data["new_infections_F"].cumsum()
+data["cum_deaths"] = (data["deaths_natural"]
+                      + data["deaths_malaria"]).cumsum()
+\end{lstlisting}
+
+\subsection{Extensions, metrics and export}
+\texttt{seasonal\_rates}, \texttt{effective\_beta} and \texttt{net\_cost} implement Sections 3.4--3.5. \texttt{summarize} reports the earliest day of maximum $S$, final fractions, deaths by cause, and clip and balance diagnostics. \texttt{compare} requires matching horizons. It reports the incremental net-purchase ratio for scenarios with matched non-net settings and a positive denominator and cost. The following calls export the daily table used for the numerical summary.
+\begin{lstlisting}[language=Python]
+from malaria_sim.params import get_preset
+from malaria_sim.model import simulate
+from malaria_sim.metrics import summarize
+from malaria_sim.export import to_csv
+
+p = get_preset("basic_200")
+days = simulate(p)
+stats = summarize(p, days)
+text = to_csv(p, days, preset="basic_200")
+\end{lstlisting}
+
+\subsection{Simulator interface}
+The controls select a preset, validate edits, and run and replay the daily trajectory. The icon view represents expected counts. An icon can stand for several people or mosquitoes. Picking a day changes the view of a precomputed trajectory. The comparison screen aligns two runs at the same horizon and reports their differences (Figures~\ref{fig:screen1}--\ref{fig:screen2}).
+
+\begin{figure*}[t]\centering
+\includegraphics[width=.78\textwidth]{assets/dashboard.png}
+\caption{The simulator dashboard at the end of the 200-day baseline. Its population series, playback controls and population icons refer to the same selected day.}
+\Description{Screenshot of the running simulator dashboard.}\label{fig:screen1}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=.78\textwidth]{assets/comparison.png}
+\caption{The comparison view overlays the 60\% ITN run and its matched no-net reference at 2,000 days.}
+\Description{Screenshot of the running simulator comparison view.}\label{fig:screen2}
+\end{figure*}
+
+\subsection{Reproducibility}
+The repository \cite{repo} includes the engine, tests, paper source and frontend lockfile. Engine version 0.1.0 produced these data in Python 3.11 with NumPy and pandas. FastAPI serves the interface built with React and Apache ECharts \cite{software}. From the repository root, install the report and test extras and run the two commands below. The second requires Tectonic and the ACM \texttt{acmart} class and recompiles the paper, including its test evidence.
+\begin{lstlisting}
+python -m malaria_sim report
+python paper/build.py
+\end{lstlisting}
+
+\section{Discussion of results}
+\subsection{The basic village over three horizons}
+\begin{table}[htb]\centering
+\caption{Baseline results at each horizon. Stocks and deaths are expected counts. Remission is zero throughout.}\label{tab:base}\tabfile{baseline}
+\end{table}
+Table~\ref{tab:base} compares the opening wave with the longer trajectories. Day 200 has 57.54 sick people and 26.91 immune. The sick population is still rising. The 2,000-day run captures the peak of 66.58 sick people on day 249 and ends with 6.09 sick and 445.03 immune. The mosquito count falls from 1,000 to 135.20. The constant birth--death difference gives the analytic daily total $M_d=1000(0.999)^d$. Figure~\ref{fig:pop} shows why the 200-day endpoint misses the later shift into immunity.
+
+\begin{figure*}[t]\centering\includegraphics[width=.86\textwidth]{generated/populations.png}
+\caption{Baseline healthy, sick and immune people (top) and healthy and infected mosquitoes (bottom). Left panels end while sickness is still rising. Right panels include the subsequent decline and accumulation of immunity.}
+\Description{Four baseline line charts of daily human and mosquito stocks over 200 and 2,000 days.}\label{fig:pop}
+\end{figure*}
+
+The baseline produces 46,100 infection events among an initial 500 people by day 2,000. The fast modeled recovery gives an episode time scale of about one day. People can return repeatedly to the healthy stock and be counted again in $J$. By day 11,500 the expected mosquito total is 0.01007. It first falls below one on day 6,905. Even so, the last daily human incidence is 8.11 events because Equation~\eqref{eq:flow} depends on the infected fraction, which remains 14.64\%. Interpretation as a discrete population fails well before this horizon. The deterministic model has no extinction threshold.
+
+\subsection{Sensitivity to transmission and immunity}
+\begin{table}[htb]\centering\caption{Transmission coefficient sweep at day 2,000 with other inputs fixed. The peak is within the observed horizon.}\label{tab:beta}\tabfile{beta}\end{table}
+Table~\ref{tab:beta} shows that the assumed transmission coefficient affects both the magnitude and timing of the sick peak. The low-end trajectory is still at its within-window maximum on day 2,000. Across the prescribed values, the final immune fraction varies from 9.4\% to 89.1\%. Its variation reflects the modeled history of sickness, the only route into $I$.
+
+\begin{table}[htb]\centering\caption{Immunity-rate sweep at day 2,000, retaining the default transmission coefficient.}\label{tab:kappa}\tabfile{kappa}\end{table}
+Table~\ref{tab:kappa} shows how lasting immunity changes the opportunities for repeated illness. The final immune share rises from 65.2\% to 83.5\% across the grid, while $J$ falls from 75,728 events to 5,485. At $\kappa=0.10$, approximately 0.026\% of the residual mosquito stock is infected. Figure~\ref{fig:sens} shows the distinct curvature of the two one-at-a-time comparisons.
+
+\begin{figure*}[t]\centering\includegraphics[width=.84\textwidth]{generated/sensitivity.png}
+\caption{At 2,000 days, cumulative new events and final human immunity respond differently to changes in the transmission and immunity coefficients. Points show the specified runs. Lines connect them for readability.}
+\Description{Paired plots of cumulative infection events and final immune percent for each of five fixed transmission and immunity rates.}\label{fig:sens}
+\end{figure*}
+
+\subsection{Remission, seasonal forcing and bed nets}
+\begin{table*}[t]\centering\caption{Extensions at 2,000 days compared with the all-off baseline. $\Delta J$ is scenario minus baseline. Relapses are additional episodes excluded from $J$.}\label{tab:ext}\tabfile{extensions}\end{table*}
+Table~\ref{tab:ext} shows that remission produces 16,474 new events and 3,276 relapses. People recovering into $R_m$ spend time protected from new mosquito-borne infection. This temporary protection explains much of the reduction in $J$ even as recurrent illness appears. Seasonal forcing changes $J$ by just $-0.43$\% at this horizon. The annual fluctuations in daily incidence are visible against the baseline in Figure~\ref{fig:overlay}. The shared seasonal multiplier makes both mosquito rates vary in phase, preserving monotonic decline of the total.
+
+\begin{figure*}[t]\centering\includegraphics[width=.88\textwidth]{generated/extensions.png}
+\caption{Daily new events under constant and seasonal mosquito rates (left). Cumulative events with untreated nets at 60\% and treated nets at 60\% or full coverage, compared with the matched no-net baseline (right).}
+\Description{Seasonal rates introduce oscillations. All three net scenarios accumulate fewer events than the baseline.}\label{fig:overlay}
+\end{figure*}
+
+At 60\% coverage, ITNs produce 33,630 new events, a reduction of 27.05\%. Untreated nets at the same coverage reduce $J$ by 6.66\%. Full treated-net coverage reduces $J$ by 88.05\% within the fixed 2,000-day horizon. The response is nonlinear because the intervention affects both infection flows and the subsequent stock trajectories. The combined run gives 12,162 new events and 2,413 relapses. Several switches differ from the baseline, so this comparison alone cannot assign the change to nets.
+
+\begin{table}[htb]\centering\caption{One-at-a-time remission assumptions at 2,000 days. The shared reference row appears in both groups.}\label{tab:rm}\tabfile{remission}\end{table}
+Table~\ref{tab:rm} separates assumed residence time from the exit split. Increasing the residence time increases final $R_m$ and reduces new events. At 30 days, increasing the relapse share from 0 to 0.34 produces 6,911 relapse episodes while reducing $J$. Reporting the two counts separately prevents an apparent reduction in mosquito-borne events from being mistaken for a corresponding fall in all illness.
+
+\subsection{Acquisition cost and events averted}
+\begin{table*}[t]\centering\caption{One-time net purchases and modeled incremental effects at day 2,000. The combined run uses the same remission and seasonal settings in its no-net reference.}\label{tab:cost}\tabfile{costs}\end{table*}
+Table~\ref{tab:cost} applies Equation~\eqref{eq:cost} to 139 initial households, with two nets allocated per fully covered household. The 60\% ITN scenario buys 167 nets and averts 12,469.9 modeled events at about 4.69 US cents per event. Full coverage buys 278 nets for US\$973.00. At the same 60\% coverage in the combined setting, the identical purchase averts 4,253.4 events against its matched no-net reference. These ratios cover initial purchase only and exclude delivery, replacement, treatment and health-system costs.
+
+\section{Validation, analysis and reporting}\label{sec:verify}
+\subsection{Verification against specified behavior}
+\begin{table}[htb]\centering\caption{Executed acceptance checks grouped by requirement. Cases include parameterized inputs and independent reference trajectories.}\label{tab:verify}\tabfile{verification}\end{table}
+Each of the 17 specification groups passed its tests (Table~\ref{tab:verify}). Three baseline comparisons check every stored day against independently generated decimal reference values at relative tolerance $10^{-9}$. They cover 13,703 day rows including initial states. A separate analytic check evaluates $M_d=1000(0.999)^d$. Input checks exercise field-specific HTTP errors for invalid inputs.
+
+\begin{table}[htb]\centering\caption{Euler step refinement, total clipped mass and maximum absolute daily residuals (expected individuals). Residuals subtract recorded clipping.}\label{tab:conv}\tabfile{convergence}\end{table}
+Table~\ref{tab:conv} compares integrated infection events over three horizons. Subtracting the recorded projection from each observed change leaves maximum human and mosquito residuals below $6\times10^{-13}$ across the listed runs. Ignoring the projection leaves a first-day human balance discrepancy of 0.01001945 at $\Delta t=1$. The finer runs shown require no clipping.
+
+At day 200 the increments in $J$ following the first two halvings are 76.69 and 45.31. Comparing the daily step with 0.1 day gives a 5.11\% relative difference at day 200, 0.0072\% at day 2,000 and 0.0026\% at day 11,500, using the finer value as denominator. Clipping diagnostics alone would miss the early time-discretization error. These comparisons measure numerical agreement. Accuracy against observed incidence requires separate evidence.
+
+\subsection{Face validity and empirical limits}
+The direction of the modeled ITN effect agrees with randomized-trial evidence. Lengeler's review found about 50\% fewer uncomplicated episodes versus no nets and 39\% fewer versus untreated nets in stable-transmission settings \cite{lengeler}. The update by Pryce et al.\ reported a rate ratio of 0.55 (95\% CI 0.48--0.64) for uncomplicated \emph{P. falciparum} episodes versus no nets \cite{pryce}. Our 27.05\% difference uses 60\% assumed coverage and a different endpoint. The trial results also motivated the model coefficient, limiting their independence as a check.
+
+The Ghana report describes a post-rainy-season peak in the forest zone and historical mean purchase prices of US\$4.98 for a treated net and approximately US\$4.13 for an ordinary net \cite{ghana}. These establish context for annual variation and historical costs. Table~\ref{tab:cost} uses the classroom prices. The 2022 Ghana DHS recorded 61\% household-population access to an ITN and 40\% use the previous night \cite{dhs}. The model's 60\% is a scenario value for coverage \emph{and} use. A national mean household size supports a simple purchase calculation, while local household sizes and adherence remain uncertain.
+
+Human recurrence after remission has a biological analogue in \emph{P. vivax} malaria, and its timing varies geographically \cite{battle,white}. The 30-day residence scale and the 0.17 exit share remain classroom assumptions. We did not fit the village to Ghana surveillance, align its cosine to measured seasons, or compare its daily outcomes with held-out observations. The modeled daily recovery, lasting immunity, identical net effects on both infection flows and positive incidence at sub-unit mosquito counts restrict epidemiological interpretation.
+
+\subsection{Sensitivity and reporting}
+Across the selected grids, $J$ spans about 70,243 events for $\kappa$ and 47,181 for $\beta$. The former grid spans a 20-fold range and the latter a threefold range. A parameter ranking from these unequal grids applies only to these settings. The combined-extension comparison also shows that the estimated net effect depends on the other assumptions. One-at-a-time sweeps do not supply a global uncertainty distribution or population-level causal effects.
+
+The report command writes CSV tables, scenario settings and PNG charts. The \texttt{run} command exports each daily trajectory, with the preset, parameters and version recorded in its metadata. A rerun of the requirement tests regenerates the pass/fail table during the paper build. Rounded values in the paper are derived from the numerical CSV outputs.
+
+\section{Conclusion}
+In the specified village, illness peaks near day 249 and repeated returns to susceptibility accumulate about 46,100 new events by day 2,000. The remission branch lowers the new-event count by shifting people into protected time and adds recurrent episodes that must be counted separately. Annual forcing changes the timing of incidence more than its cumulative value in the tested scenario. The transmission and immunity assumptions both alter the trajectories. At 60\% treated-net coverage, an initial US\$584.50 purchase corresponds to 12,470 modeled events averted and US\$0.0469 per event.
+
+Smaller time steps improve the numerical description of the early wave. Long-run agreement across steps cannot repair the mismatch between a fractional mosquito population and discrete extinction. Future versions could test stochastic extinction, exposed compartments, waning immunity, net decay and replacement, and a nonnegative competing-outflow formulation against the existing numerical reference. Empirical calibration and out-of-sample evaluation would be needed before using modeled trajectories or costs for an actual population.

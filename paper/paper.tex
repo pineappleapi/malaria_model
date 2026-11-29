@@ -1,0 +1,139 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{amsmath}
+\usepackage{listings}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{\nolinkurl{doi:#1}}}
+\settopmatter{printacmref=false,printfolios=true}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\setcopyright{none}
+\fancyhead{}
+\fancyfoot[C]{\thepage}
+\setlength{\emergencystretch}{1em}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,columns=fullflexible,
+  keepspaces=true,showstringspaces=false,aboveskip=6pt,belowskip=6pt,tabsize=4}
+\newcommand{\tabfile}[1]{\begingroup\small\setlength{\tabcolsep}{3.1pt}\input{generated/tab-#1}\endgroup}
+
+\begin{document}
+\title{A Discrete Time Malaria Transmission Model with Relapse Seasonality and Bed Nets}
+\author{Paula Sophia V. Macalindong}
+\affiliation{\institution{De La Salle University--Dasmariñas}\city{Dasmariñas}\country{Philippines}}
+\email{mpv0154@dlsud.edu.ph}
+\author{Genesis B. Makabenta}
+\affiliation{\institution{De La Salle University--Dasmariñas}\city{Dasmariñas}\country{Philippines}}
+\email{mkb2201@dlsud.edu.ph}
+\begin{abstract}
+This paper formulates and implements a deterministic, discrete-time model of malaria transmission between a village population and mosquitoes. Human populations are divided into healthy, sick and immune states, with an optional remission state. Three independently selectable extensions represent recurrence after remission, annual variation in mosquito birth and death rates, and reduced transmission through bed-net use. In a teaching village initially containing 500 people, the baseline accumulated 46,100 new infection events over 2,000 days. Treated nets at 60\% coverage reduced this count by 27.0\% at a one-time purchase cost of US\$584.50. Remission shifted time into a protected state and reduced new events by 64.3\%, while producing 3,276 separate recurrences. The default daily step added 0.01002 of a person through clipping. Against a 0.1-day step, cumulative events differed by 5.11\% at day 200 and 0.0072\% at day 2,000. These values describe the specified classroom scenarios. Field incidence and procurement outcomes require separate evidence.
+\end{abstract}
+\ccsdesc{Computing methodologies~Modeling and simulation}
+\ccsdesc{Applied computing~Life and medical sciences}
+\keywords{malaria, compartmental model, difference equations, relapse, seasonality, bed nets}
+\maketitle
+\raggedbottom
+
+\section{Introduction}
+Malaria transmission links human infection to mosquito infection, making feedback between the two populations central to a community-level model \cite{health}. Compartmental formulations track populations in distinct disease states and specify the rates at which people and mosquitoes move between them. More elaborate formulations distinguish exposure, recovery, vaccination and age-dependent processes \cite{dinsa,mandal}. The appropriate level of detail depends on the question and on the data available for interpreting its answer.
+
+The literature illustrates several modeling scales. Dinsa et al.\ \cite{dinsa} couple human and mosquito compartments in an age-structured transmission model with imperfect vaccination. Geleta et al.\ \cite{geleta1} resolve red-blood-cell lifespan and infection age within a host. Their separate model of sensitive and resistant parasites addresses strain competition, immune delays and antimalarial therapy \cite{geleta2}. These studies motivate explicit state definitions and careful treatment of uncertainty. The present village model uses the Chapter 14 teaching problem \cite{gordon}.
+
+\subsection{Statement of the problem}
+How does human--mosquito transmission change when recurrence after remission, annual variation in mosquito rates and bed-net use act separately or together? The model must distinguish new mosquito-borne infections from recurrent illness and connect each intervention to the flows it modifies. We consider an illustrative village initially containing 500 people and 1,000 mosquitoes. We ask which assumptions control the resulting trajectories and how the infection-count comparisons relate to a clearly bounded net-purchase cost.
+
+\subsection{Objectives of the model}
+The general objective is to specify a reproducible daily compartmental model for controlled scenario comparison. The specific objectives are to (1) define the human and mosquito states and their demographic and infection flows, (2) formulate optional remission, annual forcing and bed-net mechanisms, (3) define infection, mortality and net-cost measures, (4) examine population balance, nonnegativity and parameter sensitivity, and (5) implement and verify the model in Python with an interactive simulator.
+
+\section{Conceptual model}
+The system boundary contains one homogeneously mixed human population and one mosquito population. The human stocks are healthy $H$, sick $S$, immune $I$ and optional remission $R_m$. The mosquito stocks are healthy $HM$ and infected $IM$. Human births enter $H$, mosquito births enter $HM$, and every active stock is subject to natural mortality. Sick people additionally experience malaria-associated mortality. Population values represent continuous expected counts.
+
+\begin{figure}[tb]
+\centering\includegraphics[width=.97\columnwidth]{assets/concept-model.png}
+\caption{Human and mosquito stocks from the original project diagram. Solid arrows transfer population. Dashed arrows determine infection rates. The switch $r$ routes recovery into remission when enabled.}
+\Description{Healthy, sick, immune and remission human stocks above two mosquito stocks. Two dashed feedback paths link sick humans and infected mosquitoes.}\label{fig:concept}
+\end{figure}
+Figure~\ref{fig:concept} separates population transfers from feedback signals. The infected-mosquito fraction determines the flow $F$ from $H$ to $S$. The sick-human fraction drives the flow $G$ from $HM$ to $IM$. Only $S$ is infectious to mosquitoes. Sick humans either recover or enter $I$, while infected mosquitoes remain infected until death. In the baseline, recovery returns people directly to $H$. With recurrence enabled, recovery enters $R_m$, whose exits split between renewed illness and return to $H$.
+
+Remission represents recurrence at population scale. Within-host oscillations and strain competition \cite{geleta1,geleta2} do not establish the assumed relapse probability. Nets modify a common transmission coefficient in both directions. Annual forcing modifies mosquito births and deaths.
+
+\section{Assumptions, variables and equations}
+\subsection{Modeling assumptions}
+The default time step is one day. The engine evaluates all flows from the opening stocks and applies them simultaneously. Mixing, exposure and net use are population averages. The model omits spatial variation, human age, migration, stochastic extinction and exposed or incubation compartments. From a single sick person the simulation can consequently produce fractional humans and mosquitoes.
+
+Immunity is complete and permanent until natural death. Remission is noninfectious and protected from new mosquito-borne infection. All human births are healthy. There is no vertical mosquito transmission, vaccination, antimalarial treatment or resistant-strain process. Parameters are supplied scenario inputs or modeling assumptions. Constant net coverage denotes the fraction both covered and using nets. Deterioration, replacement, distribution costs and adherence changes lie outside the model.
+
+\subsection{Variables and starting values}
+Let $N=H+S+I+R_m$ and $M=HM+IM$. The initial state is $H_0=499$, $S_0=1$, $I_0=R_{m,0}=0$, $HM_0=1000$ and $IM_0=0$. The baseline disables all three extensions. Table~\ref{tab:params} gives the principal inputs. The handout convention $\gamma=1-\alpha$ supplies the default recovery coefficient. Subtracting a mortality hazard from one is not a general rate-conversion rule. The remission time scale $1/q=30$ days is assumed. Natural death also removes people from remission.
+
+\begin{table}[htb]
+\caption{Starting inputs. Rates are per day. Coverage and relapse share are dimensionless.}\label{tab:params}
+\centering\small\begin{tabular}{@{}llr@{}}\toprule
+Symbol & Meaning & Value\\\midrule
+$b$ & Human birth rate & 0.000092\\
+$\mu$ & Natural human death rate & 0.00001945\\
+$\alpha$ & Malaria death rate & 0.00016123\\
+$\kappa$ & Immunity acquisition rate & 0.01\\
+$\gamma$ & Recovery rate & 0.99983877\\
+$\beta$ & Transmission coefficient & 0.24\\
+$b_m,d_m$ & Mosquito births, deaths & 0.01, 0.011\\
+$q,p$ & Remission exit rate, relapse share & 1/30, 0.17\\
+$b_{m,\max},d_{m,\max}$ & Seasonal rate maxima & 0.02, 0.022\\
+$c$ & Treated-net coverage preset & 0.60\\
+$\Delta t$ & Default Euler step (days) & 1\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Transmission and population updates}
+The two new-infection flows, evaluated at the start of each interval, are
+\begin{equation}
+ F=\begin{cases}\beta_e H(IM/M),&M>0\\0,&M=0,\end{cases}
+ \qquad G=\beta_e HM S/(N+1).
+ \label{eq:flow}
+\end{equation}
+The handout's denominator $N+1$ adds one person as a numerical offset. Proportional scaling of both mosquito stocks leaves $IM/M$ unchanged. Births are $bN$ and $b_m(t)M$. Writing $D_X$ for the unprojected rate of change in stock $X$, the baseline human equations are
+\begin{equation}\begin{aligned}
+D_H&=bN+\gamma S-\mu H-F,\\
+D_S&=F-(\gamma+\kappa+\alpha+\mu)S,\\
+D_I&=\kappa S-\mu I.
+\end{aligned}\label{eq:human}\end{equation}
+When remission is enabled, $D_I$ is unchanged and
+\begin{equation}\begin{aligned}
+D_H&=bN+(1-p)qR_m-\mu H-F,\\
+D_S&=F+pqR_m-(\gamma+\kappa+\alpha+\mu)S,\\
+D_{R_m}&=\gamma S-(q+\mu)R_m .
+\end{aligned}\label{eq:relapse}\end{equation}
+Thus 17\% of non-death exits from remission return to $S$ and 83\% return to $H$. The share applies at exit. It is distinct from a daily probability for everyone in remission. Both human formulations use
+\begin{equation}\begin{aligned}
+D_{HM}&=b_m(t)M-d_m(t)HM-G,\\ D_{IM}&=G-d_m(t)IM.
+\end{aligned}\label{eq:mosq}\end{equation}
+
+\subsection{Annual rate functions}
+The baseline uses constant $b_m$ and $d_m$. With annual forcing and peak day $\phi=0$, the simulator applies
+\begin{equation}
+a(t)=\tfrac{1+\cos(2\pi(t-\phi)/365)}{2},\quad
+(b_m(t),d_m(t))=(0.02,0.022)a(t).
+\label{eq:season}\end{equation}
+Placing the added one outside the cosine resolves the handout's ambiguous parentheses and keeps the rates nonnegative. They average to the baseline rates over a complete cycle. Day zero is a mathematical peak. Since $b_m(t)\le d_m(t)$ throughout the cycle, the mosquito total declines at a varying rate.
+
+\subsection{Bed nets and cost functions}
+When nets are active the effective coefficient is $\beta_e=\beta(1-ec)$. Otherwise $\beta_e=\beta$. The treated-net (ITN) assumption is $e=0.50$. The handout's 39\% reduction versus untreated nets gives $e_u=1-(1-0.50)/(1-0.39)=0.18033$ under a multiplicative comparison \cite{lengeler}. Applying these episode reductions to both flow coefficients is a model assumption. The 60\% ITN preset sets $c=0.60$ and a second preset uses $c=1$. Nets do not change mosquito mortality.
+
+For initial human population $N_0$, household size $h=3.6$ \cite{census} and capacity $k=2$ people per net, purchase quantity and cost are
+\begin{equation}
+n=\left\lceil\left\lceil N_0/h\right\rceil \left\lceil h/k\right\rceil c\right\rceil,
+\qquad C=un .
+\label{eq:cost}\end{equation}
+The classroom purchase prices are US\$3.50 per ITN and US\$2.50 per untreated net. The household-based rounding rule prices a single initial purchase.
+
+\subsection{Outcome definitions and numerical limits}
+For horizon $T$, $J(T)=\sum F\Delta t$ counts new mosquito-borne infection events. It excludes the initially sick person and relapse flow $\sum pqR_m\Delta t$. Births and deaths integrate $bN$ and $\mu N+\alpha S$. A matched comparison gives $A(T)=J_\text{without nets}-J_\text{with nets}$. We report $C/A(T)$ only for positive cost and a positive difference at the same horizon, holding other switches fixed.
+
+Internal transfers cancel, giving $D_N=bN-\mu N-\alpha S$ and $D_M=(b_m-d_m)M$. The engine stores each new stock as $\max(0,X+\Delta t D_X)$. It records the amount added by this projection separately. At the initial daily step $\gamma+\kappa+\alpha+\mu=1.01001945$ per day. Starting from $S_0=1$, $F_0=0$ gives a raw sick count of $-0.01001945$. Clipping it to zero increases the stored human total relative to the raw balance. Section~\ref{sec:verify} measures the effect of the numerical step.
+
+\input{analysis}
+\input{references}
+\appendix
+\onecolumn
+\section{Python listings}\label{sec:appendix}
+These listings come from the same installed modules used for the tables. Equation~\eqref{eq:flow} appears in \texttt{f} and \texttt{g}. The update from \texttt{h\_next} to \texttt{im\_next} applies Equations~\eqref{eq:human}--\eqref{eq:mosq}, and \texttt{human\_clip} and \texttt{mosquito\_clip} record the correction in Section 3.6. \texttt{simulate} aggregates each day's flows and checks both balances. Only the typography of docstrings and comments is transliterated for display.
+\lstinputlisting[language=Python,basicstyle=\ttfamily\footnotesize]{generated/core.py}
+\subsection{Seasonal rates, transmission coefficient and acquisition cost}
+Equations~\eqref{eq:season} and \eqref{eq:cost} use the following functions.
+\lstinputlisting[language=Python,basicstyle=\ttfamily\footnotesize]{generated/extensions.py}
+\end{document}

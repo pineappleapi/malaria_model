@@ -26,7 +26,21 @@ def run_cli(argv: list[str] | None = None) -> int:
     run.add_argument("--out", type=Path, default=Path("results"), help="output directory")
     run.add_argument("--exported-at", type=datetime.fromisoformat,
                      help="ISO timestamp with UTC offset for a reproducible export")
+    report = commands.add_parser("report", help="regenerate the classroom paper tables and figures")
+    report.add_argument("--out", type=Path, default=Path("results/report"), help="output directory")
     args = parser.parse_args(argv)
+    if args.command == "report":
+        try:
+            from .report import generate_report
+            output = generate_report(args.out)
+        except ModuleNotFoundError as exc:
+            if exc.name == "matplotlib":
+                parser.exit(2, 'Report plots require matplotlib. Install with pip install ".[report]".\n')
+            raise
+        except (OSError, ValueError, ArithmeticError) as exc:
+            parser.exit(2, f"Report failed: {exc}\n")
+        print(f"Paper tables and figures: {output.resolve()}")
+        return 0
     try:
         params = get_preset(args.preset)
         label = args.preset
