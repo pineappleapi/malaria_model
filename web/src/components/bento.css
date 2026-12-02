@@ -49,17 +49,22 @@
 .gauge strong { display: block; margin-top: -26px; font-size: 18px; font-weight: 600; letter-spacing: -.04em; }
 .gauge figcaption { font-size: 11px; color: var(--text-2); margin-top: 4px; }
 .gauge figcaption small { display: block; font-size: 10px; }
-.donut-body { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: center; }
+.donut { display: flex; flex-direction: column; }
+.donut-body { flex: 1; display: grid; grid-template-columns: minmax(120px, 170px) 1fr; gap: 22px; align-items: center; }
 .donut-body svg { width: 100%; transform: rotate(-90deg); }
 .donut-track { fill: none; stroke: var(--line); stroke-width: 11; }
 .donut-arc { fill: none; stroke-width: 11; }
 .donut-total, .donut-unit { transform: rotate(90deg); transform-origin: 50px 50px; text-anchor: middle; fill: var(--text-1); }
-.donut-total { font-size: 15px; font-weight: 600; }
+.donut-total { font-size: 17px; font-weight: 600; }
 .donut-unit { font-size: 8px; fill: var(--text-2); }
-.donut ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 11px; color: var(--text-2); }
-.donut li { display: flex; align-items: center; gap: 7px; }
-.donut li i { width: 8px; height: 8px; border-radius: 50%; }
-.donut li b { margin-left: auto; color: var(--text-1); font-weight: 500; }
+.donut ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; font-size: 12px; color: var(--text-2); }
+.donut li { display: grid; gap: 4px; }
+.donut-label { display: flex; align-items: center; gap: 8px; color: var(--text-1); font-weight: 500; }
+.donut-label i { width: 9px; height: 9px; border-radius: 50%; background: var(--part); box-shadow: 0 0 8px var(--part); }
+.donut-label b { margin-left: auto; font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
+.donut-count { font-size: 10.5px; padding-left: 17px; }
+.donut-bar { height: 5px; border-radius: 999px; background: var(--bg-3); overflow: hidden; }
+.donut-bar span { display: block; height: 100%; border-radius: inherit; background: var(--part); }
 .week-bars { display: flex; align-items: flex-end; gap: 5px; height: 130px; }
 .week-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; gap: 4px; }
 .week-pill { width: 100%; max-width: 22px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 55%, var(--bg-3)); }
@@ -77,4 +82,6 @@
 }
 @container (max-width: 760px) {
   .bento > * { grid-column: span 12 !important; }
+  .donut-body { grid-template-columns: 1fr; }
+  .donut-body svg { max-width: 170px; justify-self: center; }
 }

@@ -76,6 +76,7 @@ function Donut({ run, day }: { run: Run; day: number }) {
     ...(run.meta.params.relapse ? [{ key: 'Rm', label: 'Remission', color: tokens.remission }] : []),
   ]
   const total = s.N[day]
+  const counts = partsText(parts.map(part => s[part.key][day]))
   let offset = 0
   const circumference = 2 * Math.PI * 38
   return <section className="bento-card donut" aria-label="Share of people in each state">
@@ -93,7 +94,14 @@ function Donut({ run, day }: { run: Run; day: number }) {
         <text x="50" y="49" className="donut-total">{count(total)}</text>
         <text x="50" y="61" className="donut-unit">people</text>
       </svg>
-      <ul>{parts.map(part => <li key={part.key}><i style={{ background: part.color }}/>{part.label}<b>{percent(shareOf(s[part.key][day], total))}</b></li>)}</ul>
+      <ul>{parts.map((part, i) => {
+        const share = shareOf(s[part.key][day], total)
+        return <li key={part.key} style={{ '--part': part.color } as React.CSSProperties}>
+          <span className="donut-label"><i/>{part.label}<b>{percent(share)}</b></span>
+          <span className="donut-count">{counts[i]} people</span>
+          <span className="donut-bar"><span style={{ width: share * 100 + '%' }}/></span>
+        </li>
+      })}</ul>
     </div>
   </section>
 }
