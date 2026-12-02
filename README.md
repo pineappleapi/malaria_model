@@ -75,13 +75,11 @@ For example, send `{"scenario":{"T":2000,"nets":true,"c":0.6},"reference":{"T":2
 ```
 docs/
   PLAN.md                  Execution plan and specification (decisions confirmed)
-  CLAUDE_CODE_PROMPT.md    Kickoff prompt for Claude Code
+  QA.md                    Verification notes and rerun procedure
   paper_sections_1-3.pdf   Paper draft, Sections 1–3 (model specification)
   malaria_project.pdf      Malaria Modeling Project handout
   final_project_brief.pdf  Final project brief and document outline
   ghana_report.pdf         Economic Burden of Malaria in Ghana (context and citations)
-  design-refs/             UI style references
-CLAUDE.md                  Working rules for Claude Code
 engine/malaria_sim/        Simulation, inputs, summaries, CSV and CLI
 engine/tests/              Phase 1 verification
 api/                       FastAPI endpoints, request schemas and API tests

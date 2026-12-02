@@ -289,6 +289,41 @@ The parameter drawer can be pinned open. Toggles for Relapse, Seasonality and Be
 ### 4.6 Frontend non-goals
 No authentication, no saving to a database (scenarios are saved to JSON files), no mobile-first layout (it is usable on tablet).
 
+### 4.7 Simplified redesign (approved 3 Dec 2026; overrides §4.1–4.5 where they differ)
+
+The backend, engine and model equations are unchanged. The frontend is simplified to explain the model, with the village stage as the main visual.
+
+**Palette.** The deep-navy base stays. Interface colours widen from one accent to three, none of them shared with a compartment:
+
+| Token | Hex | Use |
+|---|---|---|
+| `--bg-0` … `--bg-3` | `#070A14` `#0C1222` `#121A2E` `#1A2338` | Background layers |
+| `--line` | `#263252` | Borders, grid lines |
+| `--accent` | `#8B7CF6` | Primary buttons, active nav, focus |
+| `--accent-2` | `#A5B4FC` | Gauges, day ruler, links |
+| `--accent-3` | `#C084FC` | End of the violet→fuchsia highlight gradient (Run button, insight card, stage glow) |
+
+Compartment colours (§4.2) keep their meaning everywhere.
+
+**Numbers.** One format everywhere except the Results table and CSV exports, which keep exact values. Counts are whole numbers with separators, values in (0, ½) read "<1", and displayed parts use largest-remainder rounding. Shares have one decimal, purchase totals two decimals, and per-infection costs four decimals. Chart axes show full numbers, never "1.5K" or exponents. The interface states "Counts are rounded to whole numbers; the model uses continuous expected values."
+
+**Simulate page, top to bottom.**
+1. Top bar with preset chips, Parameters, Files and Run.
+2. Playback with day progress, three speeds (1×, 5×, 25×) and a day ruler marking the sick peak.
+3. **Village stage** (main visual): human and mosquito icons, transmission arcs whose strength follows the API's daily `F` (mosquito → human) and `G` (human → mosquito), and pinned count labels.
+4. Bento row: compartment tiles, sick-share and infected-mosquito-share gauges, a "village today" donut, a seven-day bar strip of `F` with the current day hatched, and a "What's happening" card whose sentences use only API metrics.
+5. Line charts (people, mosquitoes, new infections) without per-chart export menus or log toggles.
+6. Final summary.
+
+**Stage accuracy.** One icon scale per run, set from the peak and shared by both species where it fits. Any compartment above zero shows at least one icon. Icons change colour only along model flows (H↔S, S→I, S↔Rm). Births and deaths animate from the daily flow counts. Cumulative deaths are labelled "Deaths so far" and sit apart from living counts.
+
+**Other pages.**
+- Compare: one reference dropdown, one overlaid chart, a difference table, and a cost per infection averted that follows the playback day. The day ratio is cost ÷ (reference J − scenario J) from API values, shown only under the backend's conditions. A test checks that its final day equals the API's `cost_per_infection_averted`.
+- Sensitivity: the bite rate β and immunity rate κ named in the handout.
+- Results table: unchanged.
+- Parameters: extension switches and run length up front, rates and starting populations under Advanced. Defaults come from the API. The time step is shown only when it differs from 1 day.
+- About: numerical notes, run warnings, the seasonal reading `(cos(2πt/365) + 1)/2 × max`, and how to read the stage.
+
 ---
 
 ## 5. Validation Rules

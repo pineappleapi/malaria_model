@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, download, request } from './api'
+import { spellOut } from './format'
 import { importScenario, makeDraft, sameParams, validate, type Draft, type Errors } from './form'
 import { previewLinks, useFieldLinks } from './fieldLinks'
 import type { Defaults, Field, Preset, Run } from './types'
 import { Icon, type IconName } from './components/Icon'
 import { Parameters, type DrawerMode } from './components/Parameters'
-import { Playback, usePlayback } from './components/Playback'
-import { About, Kpis, ModelNotes, Summary } from './components/RunOverview'
+import { Playback, usePlayback, type Marker } from './components/Playback'
+import { About, Summary } from './components/RunOverview'
+import { Bento } from './components/Bento'
 import { RunChart } from './components/RunChart'
 import { PopulationCanvas } from './components/PopulationCanvas'
 import { Analysis } from './components/Analysis'
 
 const pages = {
-  simulate: {label: 'Simulate', title: 'Simulation overview', description: 'Daily trajectories for the human–mosquito transmission model.'},
+  simulate: {label: 'Simulate', title: 'Village simulation', description: 'Watch malaria pass between people and mosquitoes, one day at a time.'},
   compare: {label: 'Compare', title: 'Scenario comparison', description: 'Measure how the active run differs from a reference scenario.'},
   sensitivity: {label: 'Sensitivity', title: 'Sensitivity analysis', description: 'Explore the effect of changing one model parameter at a time.'},
   results: {label: 'Results table', title: 'Results table', description: 'Inspect daily stocks, flows and numerical diagnostics.'},
-  about: {label: 'About model', title: 'About the model', description: 'Assumptions, numerical methods and project information.'},
+  about: {label: 'About model', title: 'About the model', description: 'How to read the simulator, numerical notes and project information.'},
 } as const
 type Page = keyof typeof pages
 const currentPage = (): Page => {
@@ -110,7 +112,7 @@ export function App() {
       const input = initial?.params ?? catalog.params
       const initialRun = await api<Run>(simulationRoute, input, controller.signal)
       if (controller.signal.aborted) return
-      setDefaults(catalog); setPresets(options); setDraft(makeDraft(input)); setPresetId(initial?.id ?? '')
+      setDefaults(catalog); setPresets(options.map(p => ({ ...p, label: spellOut(p.label) }))); setDraft(makeDraft(input)); setPresetId(initial?.id ?? '')
       setRun(initialRun); setDay(initialRun.days.at(-1) ?? 0)
     }
     start().catch(e => { if (!controller.signal.aborted) setError(e.message) })
@@ -213,6 +215,14 @@ export function App() {
   }
   const scenarioName = run && (presets.find(p => sameParams(p.params, run.meta.params))?.label ?? 'Custom scenario')
   const numericalWarning = run && (run.metrics.clip_mass > 0.5 || run.warnings.some(w => w.startsWith('Time-step sensitivity:')))
+  const markers = useMemo<Marker[]>(() => {
+    if (!run) return []
+    const { params } = run.meta
+    const list: Marker[] = [{ day: run.metrics.peak_day, label: 'Sickness peak, day ' + run.metrics.peak_day, kind: 'peak' }]
+    if (params.seasonality) for (let d = ((params.phase_day % 365) + 365) % 365; d <= params.T; d += 365)
+      list.push({ day: d, label: 'Mosquito season peak, day ' + d, kind: 'season' })
+    return list
+  }, [run])
 
   return <div className="app-shell">
     <a className="skip-link" href="#workspace-main" onClick={e => {e.preventDefault(); document.getElementById('workspace-main')?.focus()}}>Skip to workspace</a>
@@ -264,24 +274,20 @@ export function App() {
           {stale && <div className="pending-banner" role="status"><Icon name="sliders" size={16}/>
             <span>{invalid ? 'Check the highlighted parameters.' : 'Run to apply the selected parameters.'} Results shown for {scenarioName}.</span></div>}
           {loading && <div className="card loading-panel" role="status"><Icon name="layers"/>Loading the simulation workspace…</div>}
-          {page === 'about' ? <About/> : !run ? null : page !== 'simulate' ?
+          {page === 'about' ? <About run={run}/> : !run ? null : page !== 'simulate' ?
             <Analysis view={page} params={run.meta.params} run={run} presets={presets} onComparison={setComparison}/> :
             <>
-              <Kpis run={run} day={playback.day}/>
               <div className="playback-context"><span><Icon name="layers" size={15}/>{scenarioName}</span>
-                <span>{numericalWarning && <button className="numerical-warning" onClick={() => {
-                  const panel = document.getElementById('run-warnings') as HTMLDetailsElement | null
-                  if (panel) { panel.open = true; panel.querySelector('summary')?.focus() }
-                }}><Icon name="alert" size={12}/>Numerical warning</button>}Forward Euler <i/> Δt {run.meta.params.dt} d</span></div>
-              <Playback playback={playback}/>
-              <div className="visual-grid">
-                <div className="human-chart"><RunChart run={run} day={playback.day} kind="human"/></div>
-                <div className="population-view"><PopulationCanvas run={run} day={playback.day}/></div>
-                <div className="mosquito-chart"><RunChart run={run} day={playback.day} kind="mosquito"/></div>
-                <div className="incidence-chart"><RunChart run={run} day={playback.day} kind="incidence"/></div>
-                <ModelNotes run={run} day={playback.day}/>
-                {playback.day === playback.end && <Summary run={run} comparison={comparison}/>}
+                {numericalWarning && <a className="numerical-warning" href="#about"><Icon name="alert" size={12}/>Numerical note</a>}</div>
+              <Playback playback={playback} markers={markers}/>
+              <PopulationCanvas run={run} day={playback.day}/>
+              <Bento run={run} day={playback.day} onSeek={playback.seek}/>
+              <div className="chart-grid">
+                <RunChart run={run} day={playback.day} kind="human"/>
+                <RunChart run={run} day={playback.day} kind="mosquito"/>
+                <RunChart run={run} day={playback.day} kind="incidence"/>
               </div>
+              {playback.day === playback.end && <Summary run={run} comparison={comparison}/>}
             </>}
         </main>
       </div>

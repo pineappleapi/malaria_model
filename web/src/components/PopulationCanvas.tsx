@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react'
 import type { Run } from '../types'
 import tokens from '../theme/tokens.json'
-import { allocateIcons, buildScene, colors, humanKeys, humanPath, iconScale, layout, mosquitoBody, mosquitoKeys, mosquitoLines, prefix,
+import { count, roundParts, roundingNote } from '../format'
+import { allocateIcons, buildScene, colorsFor, humanKeys, humanPath, iconScale, layout, mosquitoBody, mosquitoKeys, mosquitoLines, prefix,
   type PopulationFrame, type Scene, type Species } from './population'
 import './visuals.css'
 
-const countsFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
-const concise = (value: number) => value >= 1e8 || (value > 0 && value < .05) ? value.toExponential(1) : countsFormat.format(value)
 const emptyScene = { width: 0, height: 0, capacity: 0, geometry: { size: 0, points: [] as ReturnType<typeof layout>['points'] } }
 
 const stampCache = new Map<string, HTMLCanvasElement>()
@@ -20,6 +19,8 @@ function stamp(species: Species, color: string) {
     ctx.translate(32, 32)
     ctx.scale(4.6, 4.6)
     ctx.fillStyle = ctx.strokeStyle = color
+    ctx.shadowColor = color
+    ctx.shadowBlur = 1.2
     ctx.fill(new Path2D(species === 'human' ? humanPath : mosquitoBody))
     if (species === 'mosquito') {
       ctx.lineWidth = .92
@@ -40,6 +41,7 @@ function Habitat({ species, frame, label }: { species: Species; frame: Populatio
   const geometry = useRef({ ...emptyScene })
   const dimensions = useRef({ w: 0, h: 0, ratio: 1 })
   const latest = useRef(frame)
+  const colors = colorsFor(species)
 
   const paint = useCallback((now: number) => {
     const canvas = element.current
@@ -47,8 +49,9 @@ function Habitat({ species, frame, label }: { species: Species; frame: Populatio
     const state = scene.current
     const { w, h, ratio } = dimensions.current
     if (!ctx || !state || !w || !h) return
-    if (geometry.current.width !== w || geometry.current.height !== h || geometry.current.capacity !== state.frame.capacity) {
-      geometry.current = { width: w, height: h, capacity: state.frame.capacity, geometry: layout(state.frame.capacity, w, h, species) }
+    const capacity = state.actors.length
+    if (geometry.current.width !== w || geometry.current.height !== h || geometry.current.capacity !== capacity) {
+      geometry.current = { width: w, height: h, capacity, geometry: layout(capacity, w, h, species) }
     }
     const { size, points } = geometry.current.geometry
     const still = reduce.current
@@ -69,12 +72,14 @@ function Habitat({ species, frame, label }: { species: Species; frame: Populatio
         const cos = Math.cos(angle) * ratio, sin = Math.sin(angle) * ratio
         ctx!.setTransform(cos, sin, -sin, cos, x * ratio, y * ratio)
         ctx!.drawImage(stamp(species, color), -extent / 2, -extent / 2, extent, extent)
+        ctx!.setTransform(ratio, 0, 0, ratio, 0, 0)
       } else ctx!.drawImage(stamp(species, color), x - extent / 2, y - extent / 2, extent, extent)
     }
     state.actors.forEach((actor, slot) => {
+      if (actor.status < 0) return
       const appearance = still ? 1 : Math.min(1, (now - actor.born) / 500)
-      const transition = still ? 1 : Math.min(1, (now - actor.changed) / 250)
-      if (transition < 1) mark(slot, actor.previousColor, appearance)
+      const transition = still ? 1 : Math.min(1, (now - actor.changed) / 350)
+      if (transition < 1) mark(slot, actor.previousColor, appearance, 1 + .25 * (1 - transition))
       mark(slot, colors[actor.status], appearance * transition)
     })
     for (const ghost of state.ghosts) {
@@ -82,7 +87,7 @@ function Habitat({ species, frame, label }: { species: Species; frame: Populatio
       if (fraction < 1 && !still) mark(ghost.slot, ghost.death ? tokens.dead : ghost.color, 1 - fraction, 1 - .68 * fraction)
     }
     ctx.globalAlpha = 1
-  }, [species])
+  }, [species, colors])
 
   const requestPaint = useCallback(() => {
     if (raf.current || !visible.current) return
@@ -148,14 +153,14 @@ function SpeciesIcon({ species }: { species: Species }) {
   </svg>
 }
 
-function Pane({ run, day, species }: { run: Run; day: number; species: Species }) {
+function Pane({ run, day, species, scale }: { run: Run; day: number; species: Species; scale: number }) {
   const human = species === 'human'
-  const label = human ? 'Village' : 'Mosquito swarm'
+  const relapse = run.meta.params.relapse
+  const label = human ? 'Village' : 'Mosquitoes'
   const units = human ? 'people' : 'mosquitoes'
-  const keys = human ? humanKeys : mosquitoKeys
+  const keys = useMemo(() => human ? (relapse ? humanKeys : humanKeys.slice(0, 3)) : mosquitoKeys, [human, relapse])
   const names = human ? ['Healthy', 'Sick', 'Immune', 'Remission'] : ['Healthy', 'Infected']
-  const total = run.series[human ? 'N' : 'M'][day]
-  const scale = iconScale(total, species)
+  const colors = colorsFor(species)
   const history = useMemo(() => {
     const series = run.series
     return { peak: series[human ? 'N' : 'M'].reduce((a, b) => Math.max(a, b), 0),
@@ -163,32 +168,73 @@ function Pane({ run, day, species }: { run: Run; day: number; species: Species }
       malariaDeaths: human ? prefix(series.deaths_malaria) : undefined,
       births: prefix(series[human ? 'births_H' : 'births_M']) }
   }, [human, run])
+  const stocks = keys.map(key => run.series[key][day])
+  const total = run.series[human ? 'N' : 'M'][day]
   const frame = useMemo<PopulationFrame>(() => ({
-    day, runId: run, scale, counts: allocateIcons(keys.map(key => run.series[key][day]), scale),
-    capacity: Math.max(1, Math.min(300, Math.round(history.peak / scale))),
+    day, runId: run, species, scale, counts: allocateIcons(keys.map(key => run.series[key][day]), scale),
+    capacity: Math.ceil(history.peak / scale) + keys.length,
     births: history.births[day], deaths: history.deaths[day], malariaDeaths: history.malariaDeaths?.[day] ?? 0,
-  }), [day, run, scale, keys, history])
+  }), [day, run, species, scale, keys, history])
+  const shown = roundParts(stocks)
+  const icons = frame.counts.reduce((a, b) => a + b, 0)
   return <div className={`population-pane population-pane--${species}`}>
-    <div className="population-pane-heading"><h3><SpeciesIcon species={species} />{label}</h3><span>1 icon = {concise(scale)} {units}</span></div>
+    <div className="population-pane-heading"><h3><SpeciesIcon species={species} />{label}</h3>
+      <span>{count(total)} {units}</span></div>
     <div className="population-habitat">
-      <Habitat species={species} frame={frame} label={`${label}, day ${day}, ${frame.counts.reduce((a, b) => a + b, 0)} icons representing ${String(total)} ${units}`} />
-      {!human && total < scale && <span className="population-threshold">{total === 0 ? 'No mosquitoes remain' : 'Below one full mosquito icon'}</span>}
+      <Habitat species={species} frame={frame} label={`${label}, day ${day}, ${icons} icons representing ${count(total)} ${units}`} />
+      {total === 0 && <span className="population-threshold">No {units} remain</span>}
     </div>
-    <ul className="population-counters" aria-label={label + ' expected counts'}>
-      {keys.map((key, i) =>
-        <li key={key} title={`${names[i]}: ${String(run.series[key][day])}`}><i style={{ background: colors[i] }} />{names[i]} <b>{concise(run.series[key][day])}</b></li>)}
-      <li title={`Cumulative deaths: ${String(history.deaths[day])}`}><i style={{ background: tokens.dead }} />Dead <b>{concise(history.deaths[day])}</b></li>
+    <ul className="population-counters" aria-label={label + ' counts'}>
+      {keys.map((key, i) => {
+        const small = stocks[i] > 0 && stocks[i] < scale
+        return <li key={key} title={`${names[i]}: ${count(stocks[i])} ${units}${small ? ' (less than one icon, shown as one)' : ''}`}
+          style={{ '--chip': colors[i] } as React.CSSProperties}>
+          <i />{names[i]} <b>{shown[i] === 0 && stocks[i] > 0 ? '<1' : count(shown[i])}</b>{small && <small>&lt;1 icon</small>}
+        </li>
+      })}
     </ul>
+    <p className="population-deaths"><i />Deaths so far <b>{count(history.deaths[day])}</b>
+      {human && <span> · {count(history.malariaDeaths?.[day])} from malaria</span>}</p>
+  </div>
+}
+
+/** Animated arcs whose width and speed follow the engine's daily flows F and G. */
+function Transmission({ run, day }: { run: Run; day: number }) {
+  const { F, G } = run.series
+  const peak = useMemo(() => ({ F: F.reduce((a, b) => Math.max(a, b), 0), G: G.reduce((a, b) => Math.max(a, b), 0) }), [F, G])
+  const arcs = [
+    { key: 'F', value: F[day], strength: peak.F ? F[day] / peak.F : 0, label: 'Mosquito → human', unit: 'people infected today', d: 'M100 20 C 60 20, 40 60, 0 60' },
+    { key: 'G', value: G[day], strength: peak.G ? G[day] / peak.G : 0, label: 'Human → mosquito', unit: 'mosquitoes infected today', d: 'M0 100 C 40 100, 60 140, 100 140' },
+  ]
+  return <div className="transmission" aria-label="Transmission between the village and the mosquitoes">
+    <svg viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="transmission-gradient" x1="0" x2="1"><stop offset="0" stopColor={tokens.accent} /><stop offset="1" stopColor={tokens['accent-3']} /></linearGradient></defs>
+      {arcs.map(arc => <g key={arc.key}>
+        <path d={arc.d} className="transmission-track" vectorEffect="non-scaling-stroke" />
+        {arc.value > 0 && <path d={arc.d} className="transmission-flow" vectorEffect="non-scaling-stroke"
+          style={{ strokeWidth: 1.5 + 5 * arc.strength, animationDuration: (2.6 - 1.9 * arc.strength) + 's', opacity: .45 + .55 * arc.strength }} />}
+      </g>)}
+    </svg>
+    {arcs.map(arc => <div key={arc.key} className={'transmission-label transmission-label--' + arc.key}>
+      <span>{arc.label}</span><b>{count(arc.value)}</b><small>{arc.unit}</small>
+    </div>)}
   </div>
 }
 
 export function PopulationCanvas({ run, day }: { run: Run; day: number }) {
   const id = useId()
   const current = Math.max(0, Math.min(run.days.length - 1, Math.floor(day)))
+  const scale = useMemo(() => iconScale([...run.series.N, ...run.series.M].reduce((a, b) => Math.max(a, b), 0)), [run])
   return <section className="card population-card" aria-labelledby={id}>
-    <header className="figure-header"><h2 id={id}>Population view</h2><span className="population-day">Day {current.toLocaleString('en')}</span></header>
-    <Pane run={run} day={current} species="human" />
-    <Pane run={run} day={current} species="mosquito" />
-    <p className="population-note">Icons show expected counts at the stated scale. The model tracks compartment totals.</p>
+    <header className="figure-header">
+      <div><h2 id={id}>Village stage</h2><p className="population-sub">Day {count(current)} of {count(run.days.length - 1)}</p></div>
+      <span className="population-scale"><b>1 icon = {count(scale)}</b> people or mosquitoes</span>
+    </header>
+    <div className="stage">
+      <Pane run={run} day={current} species="human" scale={scale} />
+      <Transmission run={run} day={current} />
+      <Pane run={run} day={current} species="mosquito" scale={scale} />
+    </div>
+    <p className="population-note">Icons show the model's expected counts at a fixed scale for this run; they are not individually simulated. {roundingNote}</p>
   </section>
 }

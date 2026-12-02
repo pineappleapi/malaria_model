@@ -3,9 +3,8 @@ import type { Run } from '../types';
 import tokens from '../theme/tokens.json';
 import { downloadFigure } from './figureExport';
 import { sweepMetrics, type SweepRow } from './sweepFields';
+import { axisNumber, count, percent } from '../format';
 
-const tick = (n: number) => Intl.NumberFormat('en', { maximumSignificantDigits: 3,
-  notation: Math.abs(n) >= 10000 ? 'compact' : 'standard' }).format(n);
 
 export function SweepFigure({ rows, param, label, run }: {
   rows: SweepRow[]; param: string; label: string; run: Run;
@@ -52,13 +51,13 @@ export function SweepFigure({ rows, param, label, run }: {
           const y = (v: number) => yMin === yMax ? 83 : 123 - (v - yMin) / (yMax - yMin) * 78;
           const ticks = yMin===yMax ? [yMin] : [yMin, (yMin+yMax)/2, yMax];
           return <g key={m.key} transform={'translate('+i%columns*360+' '+Math.floor(i/columns)*159+')'}>
-            <text x="17" y="25" fill={fg} fontSize="13" fontWeight="600">{m.label}{m.share?' (%)':''}</text>
+            <text x="17" y="25" fill={fg} fontSize="13" fontWeight="600">{m.label}</text>
             {samples.length ? <>
               {ticks.map((v,j)=><g key={j}><line x1="56" x2="330" y1={y(v)} y2={y(v)} stroke={line}/>
-                <text x="49" y={y(v)+3} fill={muted} textAnchor="end" fontSize="10">{tick(v)}</text></g>)}
+                <text x="49" y={y(v)+3} fill={muted} textAnchor="end" fontSize="10">{m.share ? percent(v / 100) : axisNumber(v)}</text></g>)}
               <polyline points={samples.map(s=>x(s.x)+','+y(s.y)).join(' ')} fill="none" stroke={accent} strokeWidth="2"/>
-              {samples.map((s,j)=><circle key={j} cx={x(s.x)} cy={y(s.y)} r="3.8" fill={accent} stroke={bg}><title>{label} = {s.x}, {m.label} = {s.y}{m.share?'%':''}</title></circle>)}
-              {(xMin===xMax?[xMin]:[xMin,xMax]).map(v=><text key={v} x={x(v)} y="146" fill={muted} textAnchor="middle" fontSize="11">{tick(v)}</text>)}
+              {samples.map((s,j)=><circle key={j} cx={x(s.x)} cy={y(s.y)} r="3.8" fill={accent} stroke={bg}><title>{label} = {s.x}, {m.label} = {m.share ? percent(s.y / 100) : count(s.y)}</title></circle>)}
+              {(xMin===xMax?[xMin]:[xMin,xMax]).map(v=><text key={v} x={x(v)} y="146" fill={muted} textAnchor="middle" fontSize="11">{axisNumber(v)}</text>)}
             </> : <text x="56" y="82" fill={muted} fontSize="12">Undefined for these populations</text>}
           </g>;
         })}

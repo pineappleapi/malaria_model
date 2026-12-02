@@ -12,9 +12,9 @@ export const names: Record<Field, string> = {
   bm: 'Mosquito birth rate', dm: 'Mosquito death rate', relapse: 'Relapse',
   seasonality: 'Seasonality', nets: 'Bed nets', q: 'Remission exit rate',
   p: 'Relapse fraction', bm_max: 'Peak birth rate', dm_max: 'Peak death rate',
-  phase_day: 'Peak day', net_type: 'Net type', e_itn: 'ITN efficacy',
+  phase_day: 'Peak day', net_type: 'Net type', e_itn: 'Insecticide-treated net efficacy',
   e_untreated: 'Untreated efficacy', c: 'Coverage and use', h: 'Household size',
-  k: 'People per net', u_itn: 'ITN price', u_unt: 'Untreated net price',
+  k: 'People per net', u_itn: 'Insecticide-treated net price', u_unt: 'Untreated net price',
   T: 'Run length', dt: 'Time step',
 }
 
@@ -47,7 +47,7 @@ export function validate(draft: Draft, defaults: Defaults, links?: Partial<Defau
     const value = draft[key]
     if (key === 'net_type') {
       if (typeof value !== 'string' || (active && !meta.choices?.includes(value))) {
-        errors[key] = 'Choose ITN or untreated.'
+        errors[key] = 'Choose insecticide-treated or untreated nets.'
       } else params[key] = value
       continue
     }
@@ -76,9 +76,9 @@ export function validate(draft: Draft, defaults: Defaults, links?: Partial<Defau
     const efficacy = params.e_untreated ?? links?.e_untreated
     const key = params.e_untreated === null ? 'e_itn' : 'e_untreated'
     if (efficacy !== undefined && efficacy >= params.e_itn)
-      errors[key] = 'Untreated efficacy must be lower than ITN efficacy.'
+      errors[key] = 'Untreated efficacy must be lower than insecticide-treated net efficacy.'
     else if (params.net_type === 'untreated' && efficacy !== undefined && efficacy < 0)
-      errors[key] = 'This ITN efficacy gives a negative untreated efficacy.'
+      errors[key] = 'This insecticide-treated net efficacy gives a negative untreated efficacy.'
   }
   if (params.T / params.dt > 2_000_000) errors.dt = 'This run exceeds 2,000,000 steps.'
   if (params.HM0 + params.IM0 === 0) warnings.push('No mosquitoes — no transmission will occur.')

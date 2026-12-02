@@ -1,6 +1,7 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
+import { count, roundParts } from '../src/format';
 
 async function download(page: Page, label: string): Promise<Buffer> {
   const pending = page.waitForEvent('download');
@@ -10,7 +11,7 @@ async function download(page: Page, label: string): Promise<Buffer> {
   return readFile((await file.path())!);
 }
 
-test('baseline playback, daily KPI, and reproducible file exports', async ({ page }) => {
+test('baseline playback, daily counts, and reproducible file exports', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
@@ -21,7 +22,8 @@ test('baseline playback, daily KPI, and reproducible file exports', async ({ pag
   const answer = await (await finished).json();
   await page.getByRole('button', {name:'Jump to end'}).click();
   const sick = page.getByRole('article').filter({has: page.getByRole('heading',{name:'Sick now'})});
-  await expect(sick.locator('strong')).toHaveText(answer.metrics.final_S.toLocaleString('en-US',{maximumFractionDigits:2}));
+  const m = answer.metrics;
+  await expect(sick.locator('strong')).toHaveText(count(roundParts([m.final_H, m.final_S, m.final_I])[1]));
   await expect(page.getByLabel('Playback day')).toHaveValue('200');
   await page.getByRole('button',{name:'Previous day'}).click();
   await expect(page.getByLabel('Playback day')).toHaveValue('199');
@@ -33,15 +35,6 @@ test('baseline playback, daily KPI, and reproducible file exports', async ({ pag
   const data = csv.trim().split(/\r?\n/).filter(line => !line.startsWith('#'));
   expect(data).toHaveLength(202);
   expect(data.at(-1)).toMatch(/^200,/);
-  await page.getByLabel('Export or inspect human compartments').click();
-  const png = await download(page,'Download PNG · dark');
-  expect(png.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
-  expect(png.includes(Buffer.from('iTXt'))).toBe(true);
-  await page.getByLabel('Export or inspect human compartments').click();
-  const svg = (await download(page,'Download SVG · light')).toString();
-  expect(svg).toMatch(/<svg\b/);
-  expect(svg).toContain('<metadata');
-  expect(svg).toContain('Poppins');
   await page.getByText('Files', {exact:true}).click();
   const json = await download(page,'Save scenario');
   expect(JSON.parse(json.toString()).params.T).toBe(200);

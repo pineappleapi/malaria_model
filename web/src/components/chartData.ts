@@ -3,9 +3,9 @@ import type { Run } from '../types'
 
 export type ChartKind = 'human' | 'mosquito' | 'incidence'
 export const figures = {
-  human: { title: 'Human compartments', unit: 'People' },
-  mosquito: { title: 'Mosquito compartments', unit: 'Mosquitoes' },
-  incidence: { title: 'New infections', unit: 'Infection events' },
+  human: { title: 'People over time', unit: 'People' },
+  mosquito: { title: 'Mosquitoes over time', unit: 'Mosquitoes' },
+  incidence: { title: 'New infections', unit: 'Infections' },
 }
 export type Line = { key: string, label: string, color: string }
 export type Window = [number, number]
@@ -87,19 +87,4 @@ export function throughDay(trace: Trace, day: number, domain: Window, log: boole
     visible.push([day, log && value <= 0 ? '-' : value])
   }
   return visible
-}
-
-const axisNumbers = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 })
-export function compactValue(value: number): string {
-  if (value >= 1e9 || (value > 0 && value < .001)) return value.toExponential(1)
-  return axisNumbers.format(value)
-}
-
-export function mixColors(from: string, to: string, fraction: number): string {
-  const result = [1, 3, 5].map(start => {
-    const a = parseInt(from.slice(start, start + 2), 16)
-    const b = parseInt(to.slice(start, start + 2), 16)
-    return Math.round(a + (b - a) * fraction).toString(16).padStart(2, '0')
-  })
-  return '#' + result.join('')
 }

@@ -4,25 +4,29 @@ import { RunChart } from './RunChart';
 import { SweepFigure } from './SweepFigure';
 import { api, download } from '../api';
 import { sweepMetrics, type SweepRow } from './sweepFields';
+import { costPerInfectionAverted } from './compareMath';
+import { count, money, percent, roundingNote, signedCount, signedPoints, unitMoney } from '../format';
 import './analysis.css';
 
-type SweepKey = 'beta' | 'kappa' | 'q' | 'p' | 'c';
+type SweepKey = 'beta' | 'kappa';
 type Comparison = {
   scenario: Run; reference: Run; delta: Record<string, number | null>;
   infections_averted: number; cost_per_infection_averted: number | null;
 };
 const comparisonMetrics = [...sweepMetrics, { key: 'malaria_deaths', label: 'Malaria deaths' } as const,
-  { key: 'net_cost', label: 'Net purchase cost ($)' } as const];
+  { key: 'net_cost', label: 'Net purchase cost', money: true } as const];
 const inputs: Record<SweepKey, { label: string; values: string }> = {
-  beta: { label: 'Transmission coefficient (β)', values: '0.12, 0.18, 0.24, 0.30, 0.36' },
+  beta: { label: 'Bite rate (β)', values: '0.12, 0.18, 0.24, 0.30, 0.36' },
   kappa: { label: 'Immunity rate (κ)', values: '0.005, 0.01, 0.02, 0.05, 0.10' },
-  q: { label: 'Remission exit rate (q)', values: '0.01111, 0.01667, 0.03333, 0.07143' },
-  p: { label: 'Relapse share (p)', values: '0, 0.10, 0.17, 0.25, 0.35' },
-  c: { label: 'Net coverage (c)', values: '0, 0.25, 0.5, 0.6, 0.75, 1' },
 };
+// The Results table keeps exact engine values; it is the one place not rounded to whole numbers.
 const fmt = (n: number | null, share = false) => n == null ? '—' :
   share ? n.toLocaleString('en-US', { style: 'percent', maximumFractionDigits: 2 }) :
   n.toLocaleString('en-US', { maximumFractionDigits: 3 });
+type MetricSpec = { share?: boolean; money?: boolean };
+const shown = (n: number | null, m: MetricSpec) => m.share ? percent(n) : m.money ? money(n) : count(n);
+const change = (n: number | null, m: MetricSpec) => m.share ? signedPoints(n) : !m.money ? signedCount(n) :
+  n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n));
 
 function tableCSV(name: string, run: Run, context: object, header: string[], rows: (string | number | null)[][]) {
   const esc = (v: string | number | null) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
@@ -39,20 +43,20 @@ function referenceName(preset: Preset) {
 
 function Compare({ run, presets, onComparison }: {run: Run; presets: Preset[]; onComparison?: OnComparison}) {
   const [choice, setChoice] = useState('basic_200');
-  const [saved, setSaved] = useState<Params | null>(null);
   const [result, setResult] = useState<Comparison | null>(null);
   const [error, setError] = useState('');
-  const [fileError, setFileError] = useState('');
   const [chart, setChart] = useState<'human' | 'mosquito' | 'incidence'>('human');
-  const file = useRef<HTMLInputElement>(null);
+  const end = run.meta.params.T;
+  const [day, setDay] = useState(end);
   const notify = useRef(onComparison);
   useEffect(() => { notify.current = onComparison; }, [onComparison]);
+  useEffect(() => { setDay(end); }, [end, run]);
   useEffect(() => {
     const controller = new AbortController();
     setResult(null); setError('');
     const preset = presets.find(p => p.id === choice);
-    const ref = choice === 'saved' ? saved : choice === 'no-nets' ? { ...run.meta.params, nets: false } : preset?.params;
-    const label = preset ? referenceName(preset) : choice === 'saved' ? 'Imported scenario' : 'Same settings, nets off';
+    const ref: Params | undefined = choice === 'no-nets' ? { ...run.meta.params, nets: false } : preset?.params;
+    const label = preset ? referenceName(preset) : 'Same settings without nets';
     if (ref) {
       const reference = { ...ref, T: run.meta.params.T, dt: run.meta.params.dt };
       api<Comparison>('compare', { scenario: run.meta.params, reference }, controller.signal)
@@ -64,48 +68,44 @@ function Compare({ run, presets, onComparison }: {run: Run; presets: Preset[]; o
         .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     }
     return () => controller.abort();
-  }, [choice, saved, run, presets]);
+  }, [choice, run, presets]);
+  const current = Math.max(0, Math.min(end, day));
+  const unit = result && costPerInfectionAverted(result.scenario, result.reference, current);
+  const averted = result && result.reference.series.J[current] - result.scenario.series.J[current];
   return <div className="analysis-stack">
     <section className="analysis-card analysis-controls" aria-label="Comparison settings">
-      <label>Reference scenario<select value={choice} onChange={e => setChoice(e.target.value)}>
+      <label>Compare against…<select value={choice} onChange={e => setChoice(e.target.value)}>
         {presets.filter(p => p.id === 'basic_200' || !p.id.startsWith('basic_')).map(p =>
           <option key={p.id} value={p.id}>{referenceName(p)}</option>)}
-        <option value="no-nets">Same settings, nets off</option>{saved && <option value="saved">Imported scenario</option>}
+        <option value="no-nets">Same settings without nets</option>
       </select></label>
-      <button type="button" onClick={() => file.current?.click()}>Import reference</button>
-      <input ref={file} type="file" accept=".json,application/json" hidden onChange={async e => {
-        const input = e.currentTarget, selected = input.files?.[0]; input.value = '';
-        if (!selected) return;
-        try {
-          const parsed = JSON.parse(await selected.text()); const candidate = parsed?.params ?? parsed;
-          if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate) || !Object.keys(candidate).length)
-            throw new Error('Choose a scenario JSON object.');
-          setFileError(''); setSaved(candidate); setChoice('saved');
-        } catch { setFileError('Choose a valid scenario JSON file.'); }
-      }}/>
-      <span>Both runs use {run.meta.params.T.toLocaleString()} days and a {run.meta.params.dt}-day step.</span>
+      <label className="compare-day"><span>Day <b>{count(current)}</b> of {count(end)}</span>
+        <input type="range" aria-label="Comparison day" min={0} max={end} step={1} value={current}
+          style={{'--fill': (end ? current / end * 100 : 0) + '%'} as React.CSSProperties}
+          onChange={e => setDay(Number(e.target.value))}/></label>
     </section>
-    {(error || fileError) && <p role="alert" className="analysis-error">{fileError || error}</p>}
-    {!result && !error && <p role="status">Calculating the reference run…</p>}
-    {result && <>
+    {error && <p role="alert" className="analysis-error">{error}</p>}
+    {!result && !error && <p role="status" className="analysis-hint">Calculating the reference run…</p>}
+    {result && unit && <>
       <section className="analysis-highlights" aria-label="Comparison summary">
-        <div><span>Infections averted</span><strong>{fmt(result.infections_averted)}</strong></div>
-        <div><span>Scenario net cost</span><strong>{fmt(result.scenario.metrics.net_cost)} <small>USD</small></strong></div>
-        <div><span>Cost per infection averted</span><strong>{result.cost_per_infection_averted == null ? 'Not applicable' : '$' + result.cost_per_infection_averted.toFixed(4)}</strong></div>
+        <div><span>Infections averted by day {count(current)}</span><strong>{signedCount(averted)}</strong></div>
+        <div><span>Scenario net cost</span><strong>{money(result.scenario.metrics.net_cost)}</strong></div>
+        <div className="highlight-accent"><span>Cost per infection averted</span>
+          {'value' in unit ? <strong>{unitMoney(unit.value)}</strong> : <p className="highlight-reason">{unit.reason}</p>}</div>
       </section>
       <div className="analysis-tabs" role="group" aria-label="Comparison chart">
         {(['human','mosquito','incidence'] as const).map(kind => <button key={kind} aria-pressed={kind===chart} onClick={() => setChart(kind)}>{{human:'People',mosquito:'Mosquitoes',incidence:'Infections'}[kind]}</button>)}
       </div>
-      <RunChart run={result.scenario} reference={result.reference} day={run.meta.params.T} kind={chart}/>
-      <section className="analysis-card"><div className="analysis-title"><h2>Outcome differences</h2>
+      <RunChart run={result.scenario} reference={result.reference} day={current} kind={chart}/>
+      <section className="analysis-card"><div className="analysis-title"><h2>Outcome differences at day {count(end)}</h2>
         <button onClick={() => tableCSV('comparison.csv', result.scenario, {reference:result.reference.meta.params},
           ['Metric','Scenario','Reference','Difference'], comparisonMetrics.map(m =>
             [m.key,result.scenario.metrics[m.key],result.reference.metrics[m.key],result.delta[m.key]]))}>Export comparison CSV</button></div>
         <div className="analysis-scroll"><table><thead><tr><th>Measure</th><th>Scenario</th><th>Reference</th><th>Difference</th></tr></thead>
-          <tbody>{comparisonMetrics.map(m => { const share = 'share' in m && m.share; const d = result.delta[m.key];
-            return <tr key={m.key}><th scope="row">{m.label}</th><td>{fmt(result.scenario.metrics[m.key],share)}</td><td>{fmt(result.reference.metrics[m.key],share)}</td>
-              <td>{d == null ? '—' : (d > 0 ? '+' : '') + fmt(share ? d*100 : d) + (share ? ' pp' : '')}</td></tr>;
-          })}</tbody></table></div>
+          <tbody>{comparisonMetrics.map(m => <tr key={m.key}><th scope="row">{m.label}</th>
+            <td>{shown(result.scenario.metrics[m.key], m)}</td><td>{shown(result.reference.metrics[m.key], m)}</td>
+            <td>{change(result.delta[m.key], m)}</td></tr>)}</tbody></table></div>
+        <p className="analysis-note">{roundingNote}</p>
       </section>
     </>}
   </div>;
@@ -134,7 +134,7 @@ function Sensitivity({run}: {run: Run}) {
   }
   return <div className="analysis-stack"><form className="analysis-card analysis-controls" onSubmit={e => { e.preventDefault(); void sweep(); }}>
     <label>Vary parameter<select value={param} onChange={e=>{const k=e.target.value as SweepKey; invalidate();setParam(k);setValues(inputs[k].values);}}>
-      {(Object.keys(inputs) as SweepKey[]).map(k=><option key={k} value={k} disabled={(k==='p'||k==='q')&&!run.meta.params.relapse || k==='c'&&!run.meta.params.nets}>{inputs[k].label}</option>)}
+      {(Object.keys(inputs) as SweepKey[]).map(k=><option key={k} value={k}>{inputs[k].label}</option>)}
     </select></label>
     <label className="sweep-values">Values, separated by commas<input value={values} onChange={e=>{invalidate();setValues(e.target.value);}}/></label>
     <button className="analysis-primary" disabled={busy}>{busy ? 'Calculating…' : 'Run sweep'}</button>
@@ -145,7 +145,8 @@ function Sensitivity({run}: {run: Run}) {
       <section className="analysis-card"><div className="analysis-title"><h2>Sweep results</h2>
         <button onClick={()=>tableCSV('sensitivity.csv',run,{param},[param,...sweepMetrics.map(m=>m.key)],rows.map(r=>[r.value,...sweepMetrics.map(m=>r.metrics[m.key])]))}>Export sweep CSV</button></div>
         <div className="analysis-scroll"><table><thead><tr><th>{inputs[param].label}</th>{sweepMetrics.map(m=><th key={m.key}>{m.label}</th>)}</tr></thead>
-          <tbody>{rows.map((r,i)=><tr key={i}><th scope="row">{r.value}</th>{sweepMetrics.map(m=><td key={m.key}>{fmt(r.metrics[m.key],m.share)}</td>)}</tr>)}</tbody></table></div>
+          <tbody>{rows.map((r,i)=><tr key={i}><th scope="row">{r.value}</th>{sweepMetrics.map(m=><td key={m.key}>{shown(r.metrics[m.key],m)}</td>)}</tr>)}</tbody></table></div>
+        <p className="analysis-note">{roundingNote}</p>
       </section>
     </>}
   </div>;

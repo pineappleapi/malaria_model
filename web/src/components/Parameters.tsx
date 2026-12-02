@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { Defaults, Field, SwitchKey } from '../types'
 import { names, type Draft, type Errors } from '../form'
 import { Icon } from './Icon'
+import { spellOut } from '../format'
+import './parameters.css'
 
 export type DrawerMode = 'closed' | 'modal' | 'pinned'
 interface Props {
@@ -21,16 +23,16 @@ const extensionText: Record<SwitchKey, string> = {
   seasonality: 'Annual mosquito cycle',
   nets: 'Coverage and purchase costs',
 }
-const groups: { title: string; fields: Field[]; when?: SwitchKey }[] = [
-  { title: 'Run settings', fields: ['T', 'dt'] },
-  { title: 'Initial populations', fields: ['H0', 'S0', 'I0', 'Rm0', 'HM0', 'IM0'] },
-  { title: 'Human rates', fields: ['b', 'mu', 'alpha', 'gamma', 'kappa', 'beta'] },
-  { title: 'Mosquito rates', fields: ['bm', 'dm'] },
+const groups: { title: string; fields: Field[]; when?: SwitchKey; advanced?: boolean }[] = [
+  { title: 'Initial populations', fields: ['H0', 'S0', 'I0', 'Rm0', 'HM0', 'IM0'], advanced: true },
+  { title: 'Human rates', fields: ['b', 'mu', 'alpha', 'gamma', 'kappa', 'beta'], advanced: true },
+  { title: 'Mosquito rates', fields: ['bm', 'dm'], advanced: true },
   { title: 'Relapse settings', fields: ['q', 'p'], when: 'relapse' },
   { title: 'Seasonality settings', fields: ['phase_day', 'bm_max', 'dm_max'], when: 'seasonality' },
   { title: 'Bed-net settings', fields: ['net_type', 'c', 'e_itn', 'e_untreated'], when: 'nets' },
   { title: 'Net costs', fields: ['h', 'k', 'u_itn', 'u_unt'], when: 'nets' },
 ]
+const advanced = groups.filter(group => group.advanced)
 
 function ParameterField({ field, defaults, draft, errors, onChange, links }: {
   field: Field
@@ -45,16 +47,16 @@ function ParameterField({ field, defaults, draft, errors, onChange, links }: {
   return <div className="parameter-field">
     <div className="field-label">
       <label htmlFor={id}>{names[field]}</label>
-      <button type="button" className="field-help" aria-label={'Help for ' + names[field]} title={meta.help}
+      <button type="button" className="field-help" aria-label={'Help for ' + names[field]} title={spellOut(meta.help)}
         aria-expanded={help} onClick={() => setHelp(!help)}><Icon name="about" size={13}/></button>
     </div>
-    {help && <p id={id + '-help'} className="field-hint">{meta.help}</p>}
+    {help && <p id={id + '-help'} className="field-hint">{spellOut(meta.help)}</p>}
     <div className="field-input">
       {meta.choices ?
         <select id={id} value={value} onChange={event => onChange(field, event.target.value)}
           aria-invalid={!!errors[field]} aria-describedby={describe}>
           {meta.choices.map(option => <option key={option} value={option}>
-            {option === 'ITN' ? 'Insecticide-treated' : option === 'untreated' ? 'Untreated' : option}
+            {option === 'ITN' ? 'Insecticide-treated nets' : option === 'untreated' ? 'Untreated nets' : option}
           </option>)}
         </select> :
         <input id={id} type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
@@ -69,20 +71,34 @@ function ParameterField({ field, defaults, draft, errors, onChange, links }: {
       onChange={e => onChange('c', e.target.value)} />}
     <small id={id + '-unit'}>{meta.unit}{assumption.has(field) ? ' · assumption' : ''}
       {handout.has(field) ? ' · handout default' : ''}
-      {linked ? ' · linked to ' + (field === 'gamma' ? 'α' : 'ITN efficacy') : ''}</small>
+      {linked ? ' · linked to ' + (field === 'gamma' ? 'α' : 'insecticide-treated net efficacy') : ''}</small>
     {errors[field] && <span id={id + '-error'} className="field-error">{errors[field]}</span>}
   </div>
 }
 
-function FieldGroup({ group, ...props }: { group: typeof groups[number] } & Pick<Props, 'draft' | 'defaults' | 'onChange' | 'errors' | 'links'>) {
-  const [expanded, setExpanded] = useState(group.title === 'Run settings' || !!group.when)
-  const fields = group.fields
-  const invalid = fields.some(key => !!props.errors[key])
+type GroupProps = Pick<Props, 'draft' | 'defaults' | 'onChange' | 'errors' | 'links'>
+
+function FieldGroup({ group, ...props }: { group: typeof groups[number] } & GroupProps) {
+  const [expanded, setExpanded] = useState(true)
+  const invalid = group.fields.some(key => !!props.errors[key])
   return <details className="field-group" open={expanded || invalid}
     onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{group.title}<Icon name="chevron" size={16}/></summary>
-    <div className="parameter-fields">{fields.map(field =>
+    <div className="parameter-fields">{group.fields.map(field =>
       <ParameterField key={field} field={field} {...props} />)}</div>
+  </details>
+}
+
+// Rates and starting populations default to the handout values from the API, so they start collapsed.
+function AdvancedGroup(props: GroupProps) {
+  const [expanded, setExpanded] = useState(false)
+  const invalid = advanced.some(group => group.fields.some(key => !!props.errors[key]))
+  return <details className="field-group advanced-group" open={expanded || invalid}
+    onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary><span>Advanced<small>Starting populations and rates · handout defaults</small></span><Icon name="chevron" size={16}/></summary>
+    {advanced.map(group => <section key={group.title} className="advanced-section"><h4>{group.title}</h4>
+      <div className="parameter-fields">{group.fields.map(field => <ParameterField key={field} field={field} {...props} />)}</div>
+    </section>)}
   </details>
 }
 
@@ -113,8 +129,16 @@ export function Parameters({ mode, setMode, allowPin, defaults, draft, onChange,
             onChange={event => onChange(key, event.target.checked)}/>
           <span className="switch-track" aria-hidden="true"/>
         </label>)}</div>
-      {groups.filter(group => !group.when || draft[group.when]).map(group =>
+      <h3>Run settings</h3>
+      <div className="parameter-fields run-settings">
+        <ParameterField field="T" {...{ defaults, draft, onChange, errors, links }}/>
+        {(Number(draft.dt) !== 1 || errors.dt) && <div>
+          <ParameterField field="dt" {...{ defaults, draft, onChange, errors, links }}/>
+          <span className="nondefault-chip">Non-default time step</span></div>}
+      </div>
+      {groups.filter(group => group.when && draft[group.when]).map(group =>
         <FieldGroup key={group.title} group={group} {...{ defaults, draft, onChange, errors, links }}/>)}
+      <AdvancedGroup {...{ defaults, draft, onChange, errors, links }}/>
       {warnings.length > 0 && <div className="form-advisories"><h3><Icon name="alert" size={15}/>Input notes</h3>
         {warnings.map(warning => <p key={warning}>{warning}</p>)}</div>}
       {errorCount > 0 && <p className="field-error" role="alert">Check {errorCount} {errorCount === 1 ? 'input' : 'inputs'} before running.</p>}

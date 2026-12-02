@@ -1,37 +1,49 @@
-.analysis { min-width: 0; color: var(--text-1, #eef1f8); }
+.analysis { min-width: 0; color: var(--text-1); }
 .analysis-stack { display: grid; gap: 18px; min-width: 0; }
-.analysis-card, .analysis-highlights > div { min-width: 0; border: 1px solid var(--line, #26304a); background: var(--bg-1, #0e1320); border-radius: 16px; }
+.analysis-card, .analysis-highlights > div { min-width: 0; border: 1px solid var(--line); background: var(--bg-2); border-radius: 20px; }
 .analysis-card { padding: clamp(14px, 2vw, 24px); }
 .analysis-controls, .analysis-title, .analysis-paging, .analysis-tabs, .figure-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.analysis-controls { align-items: end; }
+.analysis-controls { align-items: end; gap: 16px; }
 .analysis-controls > label { display: grid; gap: 6px; }
-.analysis-controls > span { flex-basis: 100%; }
-.analysis-controls > span, .analysis-hint, .analysis label, .analysis-paging { font-size: .82rem; color: var(--text-2, #a5adc5); }
+.analysis-hint, .analysis label, .analysis-paging, .analysis-note { font-size: .82rem; color: var(--text-2); }
+.analysis-note { margin-top: 12px; font-size: .72rem; }
 .analysis .sweep-values { flex: 1 1 220px; }
-.analysis select, .analysis input:not([type=checkbox]), .analysis button { font: inherit; border: 1px solid var(--line,#26304a); border-radius: 7px; padding: .53rem .75rem; background: var(--bg-2,#141a2a); color: var(--text-1,#eef1f8); min-height: 36px; }
+.analysis select, .analysis input:not([type=checkbox]):not([type=range]), .analysis button { font: inherit; border: 1px solid var(--line); border-radius: 999px; padding: .5rem .95rem; background: var(--bg-3); color: var(--text-1); min-height: 36px; }
+.analysis select { border-radius: 12px; }
 .analysis button { font-size: .8rem; cursor: pointer; }
-.analysis button:hover { border-color: var(--accent,#8b7cf6); }
+.analysis button:hover { border-color: var(--accent-2); }
 .analysis button:disabled { opacity: .52; cursor: default; }
-.analysis button.analysis-primary, .analysis-tabs button[aria-pressed=true] { background: var(--accent,#8b7cf6); color: #100b25; border-color: transparent; font-weight: 600; }
-.analysis :focus-visible { outline: 2px solid var(--accent,#8b7cf6); outline-offset: 3px; }
-.analysis-highlights { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(175px,100%),1fr)); gap: 12px; }
-.analysis-highlights > div { padding: 18px; display: grid; gap: 6px; }
-.analysis-highlights span { font-size: .8rem; color: var(--text-2,#a5adc5); }
+.analysis button.analysis-primary { background: linear-gradient(90deg, var(--accent), var(--accent-3)); color: #120d24; border-color: transparent; font-weight: 600; box-shadow: 0 0 16px var(--accent-glow); }
+.analysis :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.compare-day { flex: 1 1 260px; }
+.compare-day b { color: var(--text-1); font-weight: 500; }
+.compare-day input[type=range] { appearance: none; width: 100%; height: 5px; border-radius: 8px; margin: 10px 0 6px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-3)) 0 / var(--fill, 100%) 100% no-repeat, var(--line); }
+.compare-day input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text-1); border: 3px solid var(--accent); }
+.compare-day input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--text-1); border: 3px solid var(--accent); }
+.analysis-tabs { width: fit-content; padding: 4px; gap: 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-1); }
+.analysis-tabs button { border: 0; background: transparent; color: var(--text-2); }
+.analysis-tabs button[aria-pressed=true] { background: linear-gradient(90deg, var(--accent), var(--accent-3)); color: #120d24; font-weight: 600; }
+.analysis-highlights { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); gap: 12px; }
+.analysis-highlights > div { padding: 18px 20px; display: grid; gap: 6px; align-content: start; }
+.analysis-highlights > .highlight-accent { border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--bg-2)), color-mix(in srgb, var(--accent-3) 14%, var(--bg-2))); }
+.analysis-highlights span { font-size: .8rem; color: var(--text-2); }
 .analysis-highlights strong { font-weight: 600; font-size: clamp(1.27rem,2.3vw,1.9rem); letter-spacing: -.035em; }
-.analysis-highlights small { font-size: .72rem; letter-spacing: normal; }
+.highlight-reason { font-size: .9rem; color: var(--text-1); line-height: 1.45; }
 .analysis-title { justify-content: space-between; margin-bottom: 15px; }
 .analysis-title h2 { margin: 0; font-size: 1.05rem; }
 .analysis-scroll { overflow: auto; max-width: 100%; }
 .analysis table { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.analysis th, .analysis td { padding: .7rem .8rem; text-align: right; border-bottom: 1px solid var(--line,#26304a); }
-.analysis thead th { background: var(--bg-2,#141a2a); color: var(--text-2,#a5adc5); font-weight: 500; }
+.analysis th, .analysis td { padding: .7rem .8rem; text-align: right; border-bottom: 1px solid var(--line); }
+.analysis thead th { background: var(--bg-1); color: var(--text-2); font-weight: 500; }
 .analysis th:first-child { text-align: left; }
 .analysis tbody th { font-weight: 500; }
 .analysis-paging { margin-top: 16px; justify-content: flex-end; }
 .analysis-paging span { margin-right: auto; }
 .analysis-paging input { max-width: 85px; }
 .analysis-paging form { display: flex; align-items: center; gap: 6px; }
-.analysis-error { color: var(--warn,#fbbf24); }
+.analysis-error { color: var(--warn); }
 .figure-tools label { display: inline-flex; align-items: center; gap: 5px; }
 .sweep-figure svg { display: block; width: 100%; height: auto; }
-@media (max-width: 600px) { .analysis-card { border-radius: 10px; } .analysis-controls > label { width: 100%; } }
+@media (max-width: 600px) { .analysis-card { border-radius: 14px; } .analysis-controls > label { width: 100%; } }
