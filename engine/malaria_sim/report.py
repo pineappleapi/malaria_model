@@ -363,7 +363,7 @@ def generate_report(destination: Path) -> Path:
         manifest = {
             "engine_version": engine_version(),
             "generated_utc": datetime.now(timezone.utc).isoformat(),
-            "verification": "Recorded T1–T17 pytest results; rerun python paper/verify.py to refresh.",
+            "verification": "Recorded T1–T17 pytest results; rerun python -m pytest -q to check them.",
             "description": "Deterministic classroom simulations. Counts are expected events.",
             "presets": {key: params.model_dump() for key, params in PRESETS.items()},
             "sweeps": SWEEPS,

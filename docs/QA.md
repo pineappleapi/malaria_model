@@ -20,4 +20,4 @@ Release checks run on Windows on November 30, 2026. Reproduce the frontend tests
 1. Clone the review branch with `git clone --branch codex/complete-simulator https://github.com/pineappleapi/malaria_model.git`.
 2. In the new checkout, run `python scripts/dev.py` or `py scripts/dev.py` on Windows. Open the address printed by the server.
 3. Choose **Basic · 200 days**, select **Run**, and jump to the end. Confirm **2,776.48** cumulative infections and **57.54** sick people. Download the daily CSV and check that the last row is day 200.
-4. From the same branch, open `paper/paper.pdf` and compare the endpoint with the baseline table. Record the commit, operating system and result when signing off. Independent team-member sign-off and the oral presentation are the authors’ remaining steps.
+4. Open the submitted paper PDF and compare the endpoint with the baseline table. Record the commit, operating system and result when signing off. Independent team-member sign-off and the oral presentation are the authors’ remaining steps.

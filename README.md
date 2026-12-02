@@ -14,18 +14,18 @@ python scripts/dev.py
 
 On Windows with the Python launcher, use `py scripts/dev.py`. The launcher creates a local Python environment, installs the application, builds the dashboard and serves it at [localhost:8000](http://127.0.0.1:8000). Use `--port 8011` if port 8000 is busy. On systems with Make, `make dev` runs the same launcher. With Docker Engine running, `docker compose up --build` serves the same dashboard. For revision-tagged container exports, set the build environment variable `ENGINE_REVISION` to the output of `git rev-parse --short HEAD`.
 
-Choose a preset and click **Run**. The playback bar can step by day or jump to the final summary. **Compare** overlays a second scenario at the same horizon and time step. **Sensitivity** varies one input at a time. **Files** saves or loads a scenario and exports daily results. Each chart has a menu for PNG, SVG and exact daily values. The baseline opens with the completed 200-day example.
+Choose a preset and click **Run**. The playback bar can step by day or jump to the final summary. **Compare** overlays a second scenario at the same horizon and time step. **Sensitivity** varies one input at a time. **Files** saves or loads a scenario and exports daily results. The baseline opens with the completed 200-day example.
 
 ## Paper and reproducibility
 
-The [paper](paper/paper.pdf) and [editable LaTeX](paper/paper.tex) accompany the software. They report results from the classroom model. To reproduce its numerical tables and figures from the repository root:
+The project paper is submitted separately as a PDF. It reports results from the classroom model. To reproduce its numerical tables and figures from the repository root:
 
 ```powershell
 .\.venv\Scripts\python -m pip install -e ".[api,report,test]"
 .\.venv\Scripts\python -m malaria_sim report --out results/paper
 ```
 
-To rebuild the PDF with recorded interface screenshots, install Tectonic and run `python paper/build.py` in the activated environment. See the [project plan](docs/PLAN.md) for the original acceptance criteria.
+The paper's interface figures are in `docs/figures/`. See the [project plan](docs/PLAN.md) for the original acceptance criteria.
 
 ## Run the model
 
@@ -76,6 +76,7 @@ For example, send `{"scenario":{"T":2000,"nets":true,"c":0.6},"reference":{"T":2
 docs/
   PLAN.md                  Execution plan and specification (decisions confirmed)
   QA.md                    Verification notes and rerun procedure
+  figures/                 Figures used in the paper
   paper_sections_1-3.pdf   Paper draft, Sections 1–3 (model specification)
   malaria_project.pdf      Malaria Modeling Project handout
   final_project_brief.pdf  Final project brief and document outline
@@ -84,7 +85,6 @@ engine/malaria_sim/        Simulation, inputs, summaries, CSV and CLI
 engine/tests/              Phase 1 verification
 api/                       FastAPI endpoints, request schemas and API tests
 web/                       Dashboard, parameter controls, charts and browser tests
-paper/                     ACM paper, editable source and rebuild scripts
 scripts/dev.py             Single-command local launcher
 ```
 
